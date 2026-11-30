@@ -55,6 +55,13 @@ development with this project, so correctness, clear structure and documentation
 - Tests: Vitest for logic, Playwright for key flows; write a test with each bug fix.
 - Run `pnpm check-types && pnpm lint` before committing.
 
+## Risk checks
+
+- Before changing an API route, upload, permission, deletion, retry or polling, messaging, interface controls or deployment,
+  read `docs/dev/RISK-CHECKS.md` and answer its matching sections. Say which ones you checked.
+- If `docs/dev/OPEN-RISKS.local.md` exists, read it too, tell the owner when a change touches an open item, and update its
+  status after a fix. Never copy details of an unfixed security problem into tracked files or commit messages.
+
 ## Diagrams
 
 When a tool or library is added, also add its "why this and not the alternatives" row to `docs/overview/WHY-THESE-TOOLS.md` and update `docs/diagrams/overview/stack-map.svg`.
