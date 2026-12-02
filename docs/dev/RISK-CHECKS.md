@@ -9,14 +9,16 @@ If the file is missing (a fresh clone or another computer), that does not mean t
 
 ## Which sections to run
 
-| The change touches                                          | Sections |
-| ----------------------------------------------------------- | -------- |
-| An API route, WebSocket message, upload or download         | 1, 2, 3  |
-| Sign-in, roles, invitations, tokens, deleting anything      | 2, 3     |
-| Retries, timers, polling, background work, server functions | 1        |
-| Buttons, dialogs, menus, forms, images, colours             | 4        |
-| Email, text messages, notifications                         | 5        |
-| Deployment, hosting plans, a new outside service            | 1, 2, 3  |
+| The change touches                                                     | Sections   |
+| ---------------------------------------------------------------------- | ---------- |
+| An API route, WebSocket message, upload or download                    | 1, 2, 3    |
+| Sign-in, roles, invitations, tokens, deleting anything                 | 2, 3       |
+| Retries, timers, polling, background work, server functions            | 1          |
+| Buttons, dialogs, menus, forms, images, colours                        | 4          |
+| Email, text messages, notifications                                    | 5          |
+| Deployment, hosting plans, a new outside service                       | 1, 2, 3, 6 |
+| A new dependency, GitHub Action, hook, script or Claude skill          | 6          |
+| Anything written to a tracked file, a commit message or a pull request | 6          |
 
 ## 1. Cost, limits and runaway work
 
@@ -55,6 +57,19 @@ If the file is missing (a fresh clone or another computer), that does not mean t
 
 SceneRoom sends none today. Before adding any: get consent first (written consent for marketing texts), offer a way to stop,
 limit how many can be sent, and check the law where the recipients live.
+
+## 6. Secrets, confidential data and supply chain
+
+- Is anything written that must not be public: a key, token, password, connection string, real name, employer or client
+  name, internal address, or a machine path with a user name? Look in code, docs, tests, logs, screenshots, commit messages
+  and pull request text. The rules are in `CLAUDE.md` ("Secrets and confidential data").
+- Do secrets live only in git-ignored files or the host's secret store? Are values the browser can see (`NEXT_PUBLIC_...`)
+  free of secrets?
+- Did the secret scan pass (`.gitleaks.toml`, in CI and in the Git hooks)? A bypassed hook is not a pass.
+- A new dependency, GitHub Action, hook, script or skill runs with your rights: who maintains it, when was it last updated,
+  does it run install scripts or download code, does it send data out? Pin Actions to a full commit.
+- Does a commit message, pull request or issue text describe an unfixed security problem? Use neutral wording only.
+- If a secret may have leaked: `docs/dev/LEAKED-SECRET.md` (rotate first).
 
 ## How to check
 

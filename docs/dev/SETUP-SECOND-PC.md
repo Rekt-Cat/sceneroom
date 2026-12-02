@@ -1,6 +1,10 @@
 # Set up on another computer
 
-These steps are for macOS. On Windows or Linux the idea is the same, but the install commands differ.
+These steps are for macOS. **Windows has its own section at the end** (the secret scanner and the Git hooks need extra
+steps there). On Linux the idea is the same as macOS, but the install commands differ.
+
+On every computer, install **gitleaks** (the secret scanner). The commit and push hooks refuse to run without it, because a
+skipped scan is not a pass. On macOS: `brew install gitleaks`.
 
 ## 1. Install the tools (once per computer)
 
@@ -65,3 +69,37 @@ and fill in the values on each computer.
 Claude Code's personal memory notes are stored per computer and are **not** synced. Everything important is written
 into the repo (`CLAUDE.md`, `docs/overview/PLAN.md`, `docs/overview/DECISIONS.md`, `docs/overview/WHAT-WE-USED.md`), so a new session on the
 other computer picks up from those files.
+
+## Windows
+
+The hooks in `.husky/` are shell scripts. On Windows they run through the shell that comes with **Git for Windows**, so the
+steps below matter. Items marked _not tested_ were not tried on a Windows computer yet; check them when you set one up.
+
+1. Install **Git for Windows** (it includes Git Bash and the `sh` the hooks use), **GitHub Desktop 3.5.5 or newer**
+   (older versions do not run hooks the same way), and **Node 24** (the installer from nodejs.org, or fnm).
+2. In GitHub Desktop, make sure Git hooks are switched on (Settings, Git, Hooks). _not tested: whether this is on by default._
+3. Install **gitleaks** (the secret scanner). The official project offers Homebrew, Docker, Go or a ready-made program;
+   for Windows use the ready-made one:
+   1. Download `gitleaks_8.30.1_windows_x64.zip` from the
+      [gitleaks releases page](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1).
+   2. Check the download in PowerShell. The result must be exactly the checksum in the project's published
+      `gitleaks_8.30.1_checksums.txt` (for this file: `d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e`):
+      ```
+      (Get-FileHash .\gitleaks_8.30.1_windows_x64.zip -Algorithm SHA256).Hash
+      ```
+   3. Unzip `gitleaks.exe` into a folder of its own (for example `C:\Tools\gitleaks`) and add that folder to your `PATH`
+      (Settings, System, About, Advanced system settings, Environment Variables).
+   4. Open a new terminal and run `gitleaks version`. It must print `8.30.1`, the same version CI uses.
+4. Clone the repository and run `corepack enable` and `pnpm install` as in the steps above. `.gitattributes` keeps the
+   hook files on Unix line endings; if a hook fails with `\r: command not found`, run
+   `git add --renormalize .` and check that `.gitattributes` is in the repository.
+5. Your private-words list goes in `%USERPROFILE%\.config\catkit\private-words.toml` (the hooks read it from `~/.config/catkit/`
+   in Git Bash, which is the same folder).
+6. Test it: make a branch, add a file containing a fake key such as `ghp_` followed by 36 random letters and digits,
+   and try to commit it. The commit must be refused. Then delete the file.
+
+If a hook cannot find `node` or `gitleaks` when you commit from GitHub Desktop, the commit is blocked with a message that
+says which one. Desktop's "Commit anyway" skips the hooks, but the secret scan in CI and GitHub's push protection still
+catch a leak after the push. _not tested: whether Desktop finds Node and gitleaks through `PATH` on Windows._
+
+There is no sandbox for Claude Code on native Windows, so the deny rules in `.claude/settings.json` are the protection there.
