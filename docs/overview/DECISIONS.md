@@ -1250,3 +1250,12 @@ Also learned: a test that clicks a button before the last change was stored race
 - **Also found and fixed:** every remote change rebuilt the object's shape (and would regrow a plant or character), even a move, because all its parts were new objects. `shareUnchanged` now keeps each unchanged field of a changed object.
 - **Smooth movement (asked by the owner):** when someone else moves, turns or resizes an object it glides there in 250 ms with an ease-out (`collab/remoteGlide.ts`, one step per frame, quaternion turn). The scene data is updated at once; only the picture glides. No glide for new objects, a new parent, or your own changes.
 - **Tests:** unit tests for the glide and the field sharing; two browser tests (the cube is drawn on the way and arrives exactly; the object stays on screen while a delayed file downloads).
+
+## 2026-11-30: Claude Code subagents for planning, review and tests
+
+- **Chosen (asked by the owner):** three helpers in `.claude/agents/`, matching model to the cost of a mistake: `architect` (Opus, high effort; first set to Fable, then changed to Opus on 2026-12-02 at the owner's request), `reviewer` (Opus, high effort), `tester` (Sonnet, medium effort). The main chat writes the application code, because it has the discussion.
+- **Not added:** a debugger or refactoring helper on a weaker model. Finding the cause of a bug is often the hardest job; add helpers when a need shows up.
+- **Limits:** the reviewer has no edit tools, but it has a shell to run checks, so "read only" there is an instruction and not a block. "Documents only" (architect) and "tests only" (tester) are instructions too. The architect has `Bash` for reading and searching the code only; without it a helper may be unable to search.
+- **Reviewed 2026-12-02:** the reviewer checked these files and found six problems, all fixed: pnpm ran on the wrong Node (Node 24 first on the PATH now), the architect could not search, descriptions invited unasked runs ("Only when the owner asks" added), the reviewer's no-write rule clashed with the type-check, a private plan could be listed in the public docs index, and the account-test skip note was incomplete.
+- **Stack map not changed:** subagents are a way of working, not part of the app, so they are not on `docs/diagrams/overview/stack-map.svg`.
+- **Cost:** each run starts with fresh context and uses extra usage; Fable, the strongest model, may need paid usage credits (from the Claude Code model documentation); set `model: fable` in `architect.md` to use it again.

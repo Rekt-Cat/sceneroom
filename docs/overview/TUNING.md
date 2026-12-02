@@ -805,3 +805,11 @@ value and what it does.
 | Setting    | Where                                | Our value | What it does                                                                                                                    |
 | ---------- | ------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `GLIDE_MS` | `apps/web/src/collab/remoteGlide.ts` | 250       | How long an object someone else moved takes to glide to its new place. 0 would make it jump; longer looks softer but lags more. |
+
+## Claude Code subagents
+
+| Setting  | Where                 | Our value                                          | What it does                                                          |
+| -------- | --------------------- | -------------------------------------------------- | --------------------------------------------------------------------- |
+| `model`  | `.claude/agents/*.md` | architect `opus`, reviewer `opus`, tester `sonnet` | Which model the helper runs on. `inherit` uses the main chat's model. |
+| `effort` | `.claude/agents/*.md` | architect `high`, reviewer `high`, tester `medium` | How much the model thinks. Higher is slower and uses more.            |
+| `tools`  | `.claude/agents/*.md` | see each file                                      | What the helper may use. Leaving the line out gives it all tools.     |

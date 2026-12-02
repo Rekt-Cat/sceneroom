@@ -259,3 +259,7 @@ Why these and not the alternatives: `WHY-THESE-TOOLS.md`. Playwright is already 
 
 - **Remote glide** (`apps/web/src/collab/remoteGlide.ts`, `RemoteGlide` in `PresenceLayer.tsx`): objects moved by someone else glide there over 250 ms using three.js `lerp` and quaternion `slerp` each frame (Unity comparison: `Vector3.Lerp` and `Quaternion.Slerp` in `Update`). No new library.
 - **Keep the old shape while loading** (`NodeGeometry` in `SceneNodes.tsx`, `useMapTexture`): the previous mesh or picture stays on screen until the new file is here.
+
+## Claude Code subagents (2026-11-30)
+
+- **Subagents** (`.claude/agents/architect.md`, `reviewer.md`, `tester.md`): helpers for Claude Code with their own instructions, model and tools, started with fresh context. No new library. Call one by name or with `@` in the chat. Unity comparison: ScriptableObject presets, one per role.
