@@ -1423,11 +1423,11 @@
             <dt>What it is</dt>
             <dd>
               Optional accounts. One route, <code>/api/auth/...</code>, handles
-              <em>Sign in with GitHub</em>, the return from GitHub, sign-out and
-              <em>who am I</em>. A signed-in browser carries a session cookie;
-              the session itself is a row in our own database. If the six
-              account settings are not set, the route answers 503 and the editor
-              works as before, with no sign-in button.
+              <em>Sign in with a provider</em> (GitHub today), the return,
+              sign-out and <em>who am I</em>. A signed-in browser carries a
+              session cookie; the session itself is a row in our own database.
+              If the six account settings are not set, the route answers 503 and
+              the editor works as before, with no sign-in button.
             </dd>
           </div>
           <div>
@@ -2095,9 +2095,13 @@
           set up the route answers 503 and no button is shown.
         </li>
         <li>
-          You press <em>Sign in with GitHub</em>. <strong>Sign-in</strong> (8)
-          creates a one-time record in <strong>Postgres</strong> (16) and sends
-          you to <strong>GitHub</strong> (10) with our client id and the return
+          A first-time visitor is sent to the <em>login page</em> first
+          (<code>proxy.ts</code>, a front door, not a lock: every route still
+          checks the sign-in itself; <em>Continue without an account</em> skips
+          it). You press <em>Sign in with GitHub</em>.
+          <strong>Sign-in</strong> (8) creates a one-time record in
+          <strong>Postgres</strong> (16) and sends you to
+          <strong>GitHub</strong> (10) with our client id and the return
           address.
         </li>
         <li>

@@ -1851,7 +1851,10 @@
                 <td><code>components/home/AccountButton.tsx</code></td>
                 <td>
                   in parallel: asks /api/auth/get-session who is signed in;
-                  shows nothing if accounts are off
+                  shows nothing if accounts are off; signed out it is a "Sign
+                  in" link to /login; sign-out goes to /login?signedOut=1.
+                  First, for a first-time visitor, src/proxy.ts has sent the
+                  browser to /login (see backend/login-flow.svg)
                 </td>
               </tr>
               <tr>
@@ -2485,7 +2488,8 @@
               <tr>
                 <td><code>authClient.signIn.social()</code></td>
                 <td>
-                  signed out: sign in with GitHub and come back to this page
+                  used on /login and the invitation page (SignInButtons.tsx):
+                  sign in with a provider and come back to a checked address
                 </td>
               </tr>
               <tr>

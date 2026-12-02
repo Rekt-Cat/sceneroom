@@ -263,3 +263,11 @@ Why these and not the alternatives: `WHY-THESE-TOOLS.md`. Playwright is already 
 ## Claude Code subagents (2026-11-30)
 
 - **Subagents** (`.claude/agents/architect.md`, `reviewer.md`, `tester.md`): helpers for Claude Code with their own instructions, model and tools, started with fresh context. No new library. Call one by name or with `@` in the chat. Unity comparison: ScriptableObject presets, one per role.
+
+## The login page (2026-12-02)
+
+- **Next.js `proxy.ts`** (`apps/web/src/proxy.ts`): code that runs before a page is chosen (called `middleware` before Next 16). Here it sends first-time visitors to `/login`. Cookie check only, no database. Unity comparison: a scene-loader that decides which scene to show first. Tested with `next/experimental/testing/server` (`unstable_doesMiddlewareMatch`).
+- **Server Actions** (`apps/web/src/app/login/actions.ts`, `"use server"`): a function the browser calls from a form; it runs on the server and can set a cookie. Used for "Continue without an account". No new library.
+- **`getSessionCookie`** (from `better-auth/cookies`): checks that a session cookie exists, without the database.
+- **Provider registry** (`apps/web/src/auth/providers.ts`): one list of sign-in providers that the settings check, Better Auth and the buttons all read, so adding Google is one entry plus two settings.
+- **Playwright `storageState`** (`apps/web/playwright.config.ts`): the browser tests start with the "Continue" cookie; a first-time visitor test passes an empty one.

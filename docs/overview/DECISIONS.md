@@ -1259,3 +1259,14 @@ Also learned: a test that clicks a button before the last change was stored race
 - **Reviewed 2026-12-02:** the reviewer checked these files and found six problems, all fixed: pnpm ran on the wrong Node (Node 24 first on the PATH now), the architect could not search, descriptions invited unasked runs ("Only when the owner asks" added), the reviewer's no-write rule clashed with the type-check, a private plan could be listed in the public docs index, and the account-test skip note was incomplete.
 - **Stack map not changed:** subagents are a way of working, not part of the app, so they are not on `docs/diagrams/overview/stack-map.svg`.
 - **Cost:** each run starts with fresh context and uses extra usage; Fable, the strongest model, may need paid usage credits (from the Claude Code model documentation); set `model: fable` in `architect.md` to use it again.
+
+## 2026-12-02: A login page before the home screen
+
+- **Asked by the owner:** show a login page before home, GitHub only for now; Google or another platform may come later.
+- **Chosen:** a **skippable** page ("Continue without an account"), because SceneRoom is local-first and accounts are an extra. Remembered until the browser closes (session cookie). Signed-out online-project links go through `/login?next=` first; sign-out returns to `/login`; `/invite/*` keeps its own page. Page: logo, name and a card; no tagline, no help line.
+- **A front door, not a lock:** the gate is `proxy.ts` (cookie check, no database). Every server route keeps its own sign-in and role check; a browser test proves 401 with only the guest cookie. A hard wall may come later.
+- **Provider-neutral from the start:** one registry (`auth/providers.ts`), settings as optional all-or-nothing pairs (at least one provider), Better Auth set-up built from it, neutral error wording. The database already allowed several methods, so Google needs no migration. **Linking policy written down:** `trustedProviders: []`, so a second provider links to an existing person only when both emails are verified, else `account_not_linked`.
+- **Emergency switch:** `LOGIN_PAGE=off` plus a Vercel Redeploy (settings apply only to new deployments).
+- **Return addresses are never trusted:** only `/` and `/p/<id>` (with `online=account` and `scene=<id>`) are accepted. Better Auth's own origin check is a second wall; it is switched off under `NODE_ENV=test`, so that is tested in a browser against the real dev server.
+- **Cost accepted:** `/` becomes a function call on Vercel (the proxy). Watch the usage page.
+- **Later:** gate tests in GitHub CI; the editor's "Link not accepted" signed-out state; a "warn on paint + one-click Unwrap" idea is separate.
