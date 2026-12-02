@@ -15,6 +15,11 @@ next-env.d.ts
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+id_rsa*
+CLAUDE.local.md
 
 # Notes that stay on this PC, for example open security findings (this repo is public)
 *.local.md
