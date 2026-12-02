@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { authClient } from "@/auth/authClient";
+import type { ProviderButton } from "@/auth/providers";
 import {
   acceptInvitation,
   fetchMe,
   onlineProjectAddress,
   previewInvitation,
 } from "@/collab/accountClient";
+import SignInButtons from "../login/SignInButtons";
 
 type Preview =
   | { state: "loading" }
@@ -20,18 +21,30 @@ const BUTTON =
   "rounded-md bg-ed-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:cursor-wait disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-ed-accent";
 
 /**
- * What an invitation link opens: it says which project and role the link is for, asks the person to sign in with GitHub if
- * they are not, and then lets them accept. Accepting makes them a member and opens the project online.
+ * What an invitation link opens: it says which project and role the link is for, asks the person to sign in if they are
+ * not (with any of the providers that are set up), and then lets them accept. Accepting makes them a member and opens the
+ * project online. A sign-in that failed comes back to this page (never through /login: the address holds the secret), and
+ * `signInError` is the sentence for it.
  */
-export default function InviteScreen({ token }: { token: string }) {
+export default function InviteScreen({
+  token,
+  providers,
+  signInError,
+}: {
+  token: string;
+  providers: readonly ProviderButton[];
+  signInError: string | null;
+}) {
   const router = useRouter();
+  // The address this page has; a sign-in comes back here, and so does a sign-in that failed
+  const invitePath = `/invite/${encodeURIComponent(token)}`;
   const [preview, setPreview] = useState<Preview>({ state: "loading" });
   /** undefined = not known yet, null = not signed in */
   const [me, setMe] = useState<{ id: string; name: string } | null | undefined>(
     undefined,
   );
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(signInError);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,19 +71,6 @@ export default function InviteScreen({ token }: { token: string }) {
       cancelled = true;
     };
   }, [token]);
-
-  async function signIn() {
-    setProblem(null);
-    const result = await authClient.signIn.social({
-      provider: "github",
-      // Come back to this page, signed in
-      callbackURL: window.location.pathname,
-    });
-    if (result.error) {
-      console.error("Sign-in failed:", result.error);
-      setProblem("Could not start the GitHub sign-in. Try again.");
-    }
-  }
 
   async function accept() {
     setBusy(true);
@@ -134,9 +134,11 @@ export default function InviteScreen({ token }: { token: string }) {
                 <p className="text-sm text-ed-text-2">
                   Sign in first, then you can accept.
                 </p>
-                <button type="button" className={BUTTON} onClick={signIn}>
-                  Sign in with GitHub
-                </button>
+                <SignInButtons
+                  providers={providers}
+                  callbackURL={invitePath}
+                  errorPath={invitePath}
+                />
               </>
             )}
             {me && (
