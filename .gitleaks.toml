@@ -1,0 +1,49 @@
+# Secret scanner settings (gitleaks, pinned in CI and in the Git hooks). This repository is public.
+# Private words (real names, employer, clients) are NOT here: they live in ~/.config/catkit/private-words.toml on each computer.
+
+title = "SceneRoom"
+
+[extend]
+useDefault = true
+
+# Files that hold obvious fake values on purpose
+[[allowlists]]
+description = "Template and lock files"
+paths = ['''(^|/)\.env\.example$''', '''(^|/)pnpm-lock\.yaml$''']
+
+# The tests sign tokens with a made-up test secret ("test ... secret"); every other rule still applies to test files.
+[[allowlists]]
+description = "Made-up secrets in test files"
+targetRules = ["generic-api-key"]
+paths = ['''\.test\.tsx?$''', '''(^|/)e2e/.*\.ts$''']
+
+# A harmless string used to prove the scanner works (tests and CI use it; never a real secret)
+[[rules]]
+id = "scanner-canary"
+description = "Harmless test string that must always be caught"
+regex = '''SCANNER-CANARY-[0-9a-f]{8}'''
+keywords = ["scanner-canary"]
+
+[[rules]]
+id = "database-url-with-password"
+description = "Database address with a password for a host that is not this computer"
+regex = '''postgres(?:ql)?://[^:\s/@]+:[^@\s]+@[A-Za-z0-9.-]+'''
+keywords = ["postgres"]
+  [rules.allowlist]
+  regexes = ['''@(localhost|127\.0\.0\.1|postgres|db)(:|/|\s|$)''', '''CHANGE_ME''', '''<[a-z-]+>''']
+
+[[rules]]
+id = "signing-password"
+description = "Android or Java signing password"
+regex = '''(?i)(store|key)Password\s*=\s*[^\s$][^\s]*'''
+keywords = ["password"]
+  [rules.allowlist]
+  regexes = ['''CHANGE_ME''', '''System\.getenv''', '''<[a-z-]+>''']
+
+[[rules]]
+id = "home-path-with-username"
+description = "A machine path that contains a user name (personal information in a public repository)"
+regex = '''(?:/Users/|/home/|C:\\Users\\)[A-Za-z][A-Za-z0-9._-]{1,}[/\\]'''
+keywords = ["/users/", "/home/", "c:\\users\\"]
+  [rules.allowlist]
+  regexes = ['''(?:/Users/|/home/|C:\\Users\\)(you|runner|alice|bob|user|username|name|test|example)[/\\]''']
