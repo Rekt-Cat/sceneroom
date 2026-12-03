@@ -88,6 +88,8 @@ export default defineConfig({
         PORT: String(COLLAB_TEST_PORT),
         COLLAB_SECRET: COLLAB_TEST_SECRET,
         DB_PATH: ":memory:",
+        // Empty = SQLite: a DATABASE_URL meant for the web app (as in CI) must not move the test documents to Postgres
+        DATABASE_URL: "",
         FILES_DIR: join(tmpdir(), "sceneroom-e2e-files"),
         // The tests wait for the badge, not for a save: save quickly so a reload test does not wait long
       },
