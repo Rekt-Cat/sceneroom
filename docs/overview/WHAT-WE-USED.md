@@ -271,3 +271,11 @@ Why these and not the alternatives: `WHY-THESE-TOOLS.md`. Playwright is already 
 - **`getSessionCookie`** (from `better-auth/cookies`): checks that a session cookie exists, without the database.
 - **Provider registry** (`apps/web/src/auth/providers.ts`): one list of sign-in providers that the settings check, Better Auth and the buttons all read, so adding Google is one entry plus two settings.
 - **Playwright `storageState`** (`apps/web/playwright.config.ts`): the browser tests start with the "Continue" cookie; a first-time visitor test passes an empty one.
+
+## Secret scan, Git rules and CI hardening (2026-12-02)
+
+- **gitleaks** 8.30.1 (Homebrew on the machine; a checksum-verified release binary in CI): scans staged changes, commit messages, outgoing commits and the whole history for secrets. Config: `.gitleaks.toml`. Used in `.husky/pre-commit`, `commit-msg`, `pre-push` and the CI job `secrets`. Unity comparison: a script that fails the build when a key is found in the project.
+- **`scripts/git-rules.mjs`** (plain Node, no dependencies, tested with Node's built-in `node:test`, `pnpm test:scripts`): checks branch names, commit messages and pull request commits.
+- **Husky hooks** `commit-msg` and `pre-commit` added; `env.sh` shared by the hooks so GitHub Desktop finds Node.
+- **GitHub Actions:** jobs `secrets`, `dependency-review` (`actions/dependency-review-action` 5.0.1), `pr-checks`, `ci-required`; actions pinned to full commits. **Dependabot** (`.github/dependabot.yml`) for the actions and npm packages.
+- **Claude settings:** deny and ask rules in `.claude/settings.json`.

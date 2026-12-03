@@ -1,0 +1,4 @@
+# Git hooks and shell scripts must keep Unix line endings. On Windows, Git can turn them into CRLF, and then the
+# hooks stop working ("\r: command not found").
+.husky/* text eol=lf
+*.sh text eol=lf

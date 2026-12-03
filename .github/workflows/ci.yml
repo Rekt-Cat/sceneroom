@@ -16,8 +16,31 @@ env:
   TURBO_TELEMETRY_DISABLED: "1"
   NEXT_TELEMETRY_DISABLED: "1"
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  # The secret scanner: a pinned release, checked against its published checksum before it runs
+  GITLEAKS_VERSION: "8.30.1"
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
 
+# Every action is pinned to a full commit (the comment names the release); Dependabot keeps them current.
 jobs:
+  # Looks for secrets in the whole history, with the rules in .gitleaks.toml. The step prints redacted findings only.
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install the pinned gitleaks
+        run: |
+          curl -sSfL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+
+      - name: Scan the history
+        run: ./gitleaks git --no-banner --redact=100 --config .gitleaks.toml
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -38,9 +61,11 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -56,6 +81,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm check-types
       - run: pnpm test
+      # The Git rules (commit messages and branch names): scripts/git-rules.test.mjs
+      - run: pnpm test:scripts
       - run: pnpm build
 
   # The browser tests: a real Chromium clicks through the editor (apps/web/e2e). Slower than the checks above, so it
@@ -64,9 +91,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -81,7 +110,7 @@ jobs:
       - run: pnpm test:e2e
 
       # What the tests saw, when one fails: the report and the screenshots
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: playwright-report
@@ -89,3 +118,69 @@ jobs:
             apps/web/playwright-report
             apps/web/test-results
           retention-days: 7
+
+  # Pull requests only: new or changed dependencies with a known serious problem
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  # Pull requests only: the branch name and every new commit message follow CLAUDE.md ("Git workflow").
+  # The branch name reaches the shell only through env: (never written into the script), so a crafted name cannot run commands.
+  pr-checks:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Branch name and commit messages
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Branches made before the naming rules (feature/...) only get a warning
+          case "$HEAD_REF" in
+            feature/*) echo "::warning::Branch ${HEAD_REF} uses the old feature/ prefix; new branches use feat/, fix/, docs/, refactor/ or chore/." ;;
+            *) node scripts/git-rules.mjs --branch "$HEAD_REF" ;;
+          esac
+          # Only commits after the one named in CLAUDE.md ("commit-format-from") are checked
+          FROM=$(sed -nE 's/^- commit-format-from: *([0-9a-f]{40}).*/\1/p' CLAUDE.md | head -n 1)
+          if [ -n "$FROM" ] && git cat-file -e "${FROM}^{commit}" 2>/dev/null; then
+            node scripts/git-rules.mjs --range "${BASE_SHA}..${HEAD_SHA}" --exclude "$FROM"
+          else
+            node scripts/git-rules.mjs --range "${BASE_SHA}..${HEAD_SHA}"
+          fi
+
+  # The one check the main branch rule requires, so renaming a job above never breaks the rule.
+  # Skipped jobs (the pull-request-only ones on a push to main) count as fine; a failed or cancelled one does not.
+  ci-required:
+    if: always()
+    needs: [secrets, verify, e2e, dependency-review, pr-checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fail when any job failed or was cancelled
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: ${RESULTS}"
+          case "$RESULTS" in
+            *failure*|*cancelled*) exit 1 ;;
+          esac

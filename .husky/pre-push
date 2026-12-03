@@ -1,10 +1,34 @@
 # Runs before every `git push` (also from GitHub Desktop). A failing command blocks the push.
-# GitHub Desktop does not load your shell profile, so find Homebrew and fnm (Node) ourselves.
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-if command -v fnm >/dev/null 2>&1; then
-  eval "$(fnm env --shell bash)"
-  fnm use >/dev/null 2>&1 || true
-fi
+. "$(dirname "$0")/env.sh"
+
+# Git sends one line per ref: <local ref> <local sha> <remote ref> <remote sha>; the remote sha is all zeros for a branch
+# that is new on the remote. A new branch must follow the naming rules (CLAUDE.md, "Git workflow"), and the commits that
+# are about to leave this computer are scanned for secrets.
+zero=0000000000000000000000000000000000000000
+have_gitleaks=1
+command -v gitleaks >/dev/null 2>&1 || have_gitleaks=0
+words="$HOME/.config/catkit/private-words.toml"
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue # a branch is being deleted
+  case "$remote_ref" in
+    refs/heads/*)
+      if [ "$remote_sha" = "$zero" ]; then
+        node scripts/git-rules.mjs --branch "${remote_ref#refs/heads/}" || exit 1
+        range="$local_sha --not --remotes"
+      else
+        range="$remote_sha..$local_sha"
+      fi
+      if [ "$have_gitleaks" = "0" ]; then
+        echo "pre-push: gitleaks is not installed, so the secret scan cannot run. Install it: brew install gitleaks (macOS), or see docs/dev/SETUP-SECOND-PC.md (Windows)." >&2
+        exit 1
+      fi
+      gitleaks git --no-banner --redact=100 --config .gitleaks.toml --log-opts="$range" || exit 1
+      if [ -f "$words" ]; then
+        gitleaks git --no-banner --redact=100 --config "$words" --log-opts="$range" || exit 1
+      fi
+      ;;
+  esac
+done
 
 # Push at your own risk: `git push --no-verify` skips this hook from the command line.
-pnpm format:check && pnpm check-types && pnpm lint && pnpm test && pnpm build
+pnpm format:check && pnpm check-types && pnpm lint && pnpm test && pnpm test:scripts && pnpm build

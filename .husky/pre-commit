@@ -1,0 +1,23 @@
+# Runs before every commit (also from GitHub Desktop). Skip with `git commit --no-verify` or "Commit anyway";
+# the secret scan in CI and GitHub's push protection still apply.
+. "$(dirname "$0")/env.sh"
+
+# Work happens on a branch, and main changes only through a pull request that passed CI.
+branch=$(git symbolic-ref --short -q HEAD || true)
+if [ "$branch" = "main" ]; then
+  echo "pre-commit: you are on main. Create a branch first, for example: git switch -c feat/short-name" >&2
+  exit 1
+fi
+
+# Secret scan of what is about to be committed. Fails when the scanner is missing, because a skipped scan is not a pass.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed, so the secret scan cannot run. Install it: brew install gitleaks (macOS), or see docs/dev/SETUP-SECOND-PC.md (Windows)." >&2
+  exit 1
+fi
+gitleaks git --pre-commit --staged --no-banner --redact=100 --config .gitleaks.toml || exit 1
+
+# Your private words (real names, employer, clients) live in a list that stays on this computer, never in the repository.
+words="$HOME/.config/catkit/private-words.toml"
+if [ -f "$words" ]; then
+  gitleaks git --pre-commit --staged --no-banner --redact=100 --config "$words" || exit 1
+fi

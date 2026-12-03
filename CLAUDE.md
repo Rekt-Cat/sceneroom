@@ -62,6 +62,49 @@ development with this project, so correctness, clear structure and documentation
 - If `docs/dev/OPEN-RISKS.local.md` exists, read it too, tell the owner when a change touches an open item, and update its
   status after a fix. Never copy details of an unfixed security problem into tracked files or commit messages.
 
+## Project facts
+
+Read by hooks, CI and helpers. Keep one `key: value` per line.
+
+- default-branch: main
+- commit-scopes: editor, scene, collab, files, accounts, db, tokens, e2e, ci, deps, kit
+- commit-format-from: 6ec21e9d90e8d78c3f4c9709c0832795b9430f3f (the commit format below is checked for commits after this one)
+
+## Git workflow
+
+- Never commit on `main`; it changes only through a pull request that passed CI. Start every change from an up-to-date main:
+  `git fetch origin --prune`, then `git switch --no-track -c <type>/<short-name> origin/main`.
+- Branch names: `<type>/<short-name>` with type `feat`, `fix`, `docs`, `refactor` or `chore`; lowercase words joined by
+  hyphens, at most 40 characters after the type. One feature = one branch. Unrelated findings go to
+  `docs/dev/FOLLOW-UPS.md` (security ones to a `*.local.md` file), not into the branch.
+- Bug fixes: find the root cause first. Join an unmerged `fix/*` branch only if it has the same root cause (or touches the
+  same code), is at most 7 days old and has at most 5 commits; otherwise start a new branch. Never reuse a merged branch.
+- One commit per fix or step. Message: `type(scope): short title` (types: feat, fix, docs, refactor, test, perf, build, ci,
+  chore, revert; scope = the area, from `commit-scopes` above; title in the imperative, lowercase, at most 72 characters, no
+  full stop). Then an empty line and a body with **Why**, **What**, **Tests** and **Risk and follow-up**, then footers
+  (`Bug-kind:` for fixes, `Refs:`, `BREAKING CHANGE:`). The body is required for feat, fix, refactor, perf and revert.
+- No `Co-Authored-By` or "Generated with" lines. No secrets or confidential names in messages. An unfixed security problem
+  gets neutral wording only (for example "re-check membership on reconnect"), never exploit details.
+- Checked by `scripts/git-rules.mjs` in `.husky/commit-msg`, `.husky/pre-push` and the `pr-checks` CI job.
+- Claude may fetch, create and switch branches. `git commit` and `git merge` always need the owner's go-ahead. Claude
+  never pushes; the owner pushes and merges with GitHub Desktop and on GitHub (merge commits, so every commit message counts).
+
+## Secrets and confidential data
+
+This repository is public. Treat everything written here as published.
+
+- Never put secrets in code, docs, tests, logs, commit messages, pull request or issue text, or screenshots: API keys,
+  tokens, passwords, private keys, connection strings with passwords, signing keys.
+- Never put confidential non-secret data there either: real people's names, emails or phone numbers, employer or client
+  names, internal URLs or hosts, machine paths that contain a username, customer data.
+- Secrets live only in git-ignored files (`.env`, `.env.local`) or the host's secret store. The tracked template is
+  `.env.example` with obvious fake values (`CHANGE_ME`). Read configuration only through the validated env modules.
+- Test data uses obvious fakes (`example.com`, `test-user`). Never paste real values.
+- Do not read, print or copy `.env*` or key files. If a value is needed, ask the owner.
+- If you see a secret anywhere (repo, history, log, chat): stop, tell the owner, never repeat the value, and follow
+  `docs/dev/LEAKED-SECRET.md`.
+- Unfixed security problems are written only in `*.local.md` files (ignored by Git).
+
 ## Subagents
 
 Helpers in `.claude/agents/`, each with its own model and tools:

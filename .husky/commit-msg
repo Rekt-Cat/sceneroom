@@ -1,0 +1,19 @@
+# Runs when you commit (also from GitHub Desktop). Checks the message against the rules in CLAUDE.md ("Git workflow")
+# and scans it for secrets. Skip from the command line with `git commit --no-verify`; GitHub Desktop has "Commit anyway".
+# CI checks the pull request again.
+. "$(dirname "$0")/env.sh"
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "commit-msg: Node was not found, so the message was not checked (CI will check it)." >&2
+else
+  node scripts/git-rules.mjs --message "$1" || exit 1
+fi
+
+# The message is public forever: no secrets, no private words
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks stdin --no-banner --redact=100 --config .gitleaks.toml <"$1" || exit 1
+  words="$HOME/.config/catkit/private-words.toml"
+  if [ -f "$words" ]; then
+    gitleaks stdin --no-banner --redact=100 --config "$words" <"$1" || exit 1
+  fi
+fi
