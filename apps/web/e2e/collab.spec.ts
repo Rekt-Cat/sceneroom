@@ -662,7 +662,9 @@ test("an object stays on screen while its new mesh is still being downloaded", a
   await alice.keyboard.press("a");
   await moveSelected(alice, [0.6, 0, 0]);
   const counts = await recording;
-  const before = counts[0]!;
+  // The first frames of the recorder can be dark on a slow computer, so the "before" picture is the brightest of the
+  // first quarter (about 1.7 seconds: Alice's move and the slow download come later)
+  const before = Math.max(...counts.slice(0, Math.ceil(counts.length / 4)));
   expect(before).toBeGreaterThan(1000);
   expect(Math.min(...counts)).toBeGreaterThan(before * 0.4);
 });

@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SceneRoom lesson 1: the big picture</title>
+    <link rel="stylesheet" href="lesson.css" />
+    <link rel="stylesheet" href="stage.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Lesson 1: the big picture</h1>
+      <p class="dim">
+        One action followed through the whole project:
+        <strong>you move a cube, and your friend sees it move.</strong> Words
+        with a dotted underline are technical terms: click one to see what it
+        means.
+      </p>
+
+      <p class="dim">
+        Checked against the code on 2026-11-26: branch feature/collab-design,
+        commit b894801.
+      </p>
+      <h2>The story</h2>
+      <div class="card story">
+        <p>
+          Ayla and Ben are working on the same room scene, each on their own
+          laptop. Ayla drags a cube to the left. On her screen it moves
+          instantly. Ben's screen knows nothing about it: his
+          <span class="term">browser</span> and hers cannot see each other's
+          memory.
+        </p>
+        <p>
+          The first idea is that Ayla's browser sends
+          <em>the whole scene</em> to a <span class="term">server</span>, which
+          passes it on. Then Ben recolours a wall at the same moment and sends
+          <em>his</em> whole scene. Whichever arrives second erases the other
+          person's work.
+        </p>
+        <p>
+          The second idea is to send only <em>what changed</em>: "cube,
+          position" and "wall, colour". Those do not collide. But Ben's train
+          enters a tunnel, he keeps editing, and reconnects ten minutes later.
+          Someone has to combine both sets of edits so that both screens end up
+          identical. SceneRoom gives that job to <span class="term">Yjs</span>,
+          and uses <span class="term">Hocuspocus</span> to carry the changes
+          between people.
+        </p>
+        <p>
+          Two problems remain. Strangers must not get in, so the server asks for
+          a signed <span class="term">token</span>. And if everyone closes the
+          tab, the scene must still exist tomorrow, so the server saves it in a
+          <span class="term">database</span>. The walkthrough below is that
+          whole chain.
+        </p>
+      </div>
+
+      <h2>The animated walkthrough</h2>
+      <p class="dim">
+        Pick a situation, then go through its steps with Next or the arrow keys.
+        Values such as room42 and the file names are made-up examples.
+      </p>
+      <div id="stage" class="card stage"></div>
+
+      <h2>The concept: client, server and shared state</h2>
+      <div class="card">
+        <dl class="step">
+          <dt>In one sentence</dt>
+          <dd>
+            Each <span class="term">client</span> keeps its own copy of the
+            scene, and a server passes changes between the copies and saves
+            them.
+          </dd>
+          <dt>Unity comparison</dt>
+          <dd>
+            Like a multiplayer game with a relay server: each player has their
+            own copy of the world. <strong>Where it breaks:</strong> in many
+            games the server decides what is true. Here the merge rules inside
+            Yjs decide, on every machine, so editing offline works.
+          </dd>
+          <dt>Tiny example</dt>
+          <dd>
+            You change <code>cube.transform.position</code> while your friend
+            changes <code>cube.color</code>. These are two different fields, so
+            both changes survive. If both of you change <em>position</em> at the
+            same time, Yjs keeps one of the two, the same one on every screen.
+            It is not decided by clock time.
+          </dd>
+          <dt>How it works underneath</dt>
+          <dd>
+            The scene is stored in a <span class="term">Y.Doc</span> as nested
+            maps. A change becomes a small binary
+            <span class="term">update</span>. Updates can arrive in any order,
+            even twice, and all copies still end up equal.
+          </dd>
+          <dt>Caveats</dt>
+          <dd>
+            <ul>
+              <li>
+                Merging means "everyone ends the same", not "the result is what
+                you meant".
+              </li>
+              <li>
+                Online, selecting an object holds it for you, so others are kept
+                off it (<code>objectHolds.ts</code>). This is a courtesy rule in
+                the browser. A modified client could ignore it.
+              </li>
+              <li>
+                Only the open scene's contents are shared. The list of scenes,
+                scene names and prefabs are not yet.
+              </li>
+            </ul>
+          </dd>
+          <dt>Why this design</dt>
+          <dd>
+            <strong>Yjs</strong> over Automerge, ShareDB or paid services: fast,
+            widely used, works offline. <strong>Hocuspocus</strong> over the
+            plain <code>y-websocket</code> server: it already has login checks,
+            read-only connections, saving hooks and size limits.
+            <strong>A separate collab server</strong>: the web host cannot hold
+            connections open.
+          </dd>
+        </dl>
+      </div>
+
+      <h2>Interview corner</h2>
+      <div class="card">
+        <details>
+          <summary>
+            Walk me through what happens when one user moves an object.
+          </summary>
+          <p>
+            The 3D gizmo moves the object locally. On mouse release the editor
+            store gets one change. A binding compares it with the shared
+            document and writes only the changed fields, grouping changes made
+            within 50 ms. The provider sends that update over a WebSocket. The
+            server applies it and forwards it. The other browser's binding reads
+            the document, validates it, and updates its store, so the view
+            redraws. The server saves the document a short while later.
+          </p>
+        </details>
+        <details>
+          <summary>
+            Why not just send the new position through a REST API?
+          </summary>
+          <p>
+            A normal request only goes from client to server, so others would
+            have to keep asking for news. It also leaves conflicts and offline
+            edits for us to solve. A WebSocket pushes changes both ways, and the
+            CRDT handles merging.
+          </p>
+        </details>
+        <details>
+          <summary>Why are there two servers?</summary>
+          <p>
+            The web app runs as short-lived functions, which suit pages, sign-in
+            and the projects API. Live editing needs a process that stays
+            running and keeps connections open, so it is hosted separately.
+          </p>
+        </details>
+        <details>
+          <summary>What stops a stranger, or a viewer, from editing?</summary>
+          <p>
+            The collab server checks a signed token on connection: the
+            signature, that it is for this project, and that its link generation
+            is still current. A viewer's connection is marked read-only on the
+            server, so its changes are ignored whatever the browser code does.
+          </p>
+        </details>
+        <details>
+          <summary>What happens if you lose the connection?</summary>
+          <p>
+            You keep editing. The document is also stored in the browser
+            (IndexedDB). On reconnection the editor asks for a fresh token and
+            the two sides exchange the updates each one is missing.
+          </p>
+        </details>
+      </div>
+
+      <h2>Your turn</h2>
+      <div class="card">
+        <p>Answer in your own words in the chat:</p>
+        <ol>
+          <li>
+            Why does the other browser not send the change back again, creating
+            an endless echo?
+          </li>
+          <li>
+            You move the cube while your friend recolours it, both offline. What
+            do you both see after reconnecting, and why?
+          </li>
+          <li>Which parts of the diagram would still work with no internet?</li>
+        </ol>
+      </div>
+
+      <h2>Words used in this lesson</h2>
+      <div class="card">
+        <input
+          type="search"
+          id="filter"
+          placeholder="Search the words"
+          aria-label="Search the words"
+        />
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Word</th>
+                <th>What it means</th>
+                <th>Unity comparison</th>
+              </tr>
+            </thead>
+            <tbody id="glossary"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+    <div id="pop" role="status"></div>
+
+    <script>
+      const TERMS = {
+        "Better Auth": [
+          "The ready-made sign-in library our web app uses.",
+          "A login SDK.",
+        ],
+        "client secret": [
+          "A password for our app itself (not for a person), known only to our server and GitHub.",
+          "A server API key that never ships in the build.",
+        ],
+        session: [
+          "The server's record that a certain random text belongs to a signed-in person, until a date.",
+          "A list of active login tickets on the server.",
+        ],
+        role: [
+          "What a person may do in a project: owner, editor, commenter or viewer.",
+          "Host or spectator permissions.",
+        ],
+        cookie: [
+          "A small piece of text a website asks your browser to keep; the browser sends it back with every later request to that site.",
+          "A saved login ticket that is attached to each request automatically.",
+        ],
+        HMAC: [
+          "A signature made from data and a secret key.",
+          "A keyed checksum.",
+        ],
+        upsert: [
+          "Insert a row, or update it if it already exists.",
+          "Add to a dictionary, or overwrite the key.",
+        ],
+        concurrent: [
+          "Made without either side having seen the other's change.",
+          "Two clients acting in the same tick.",
+        ],
+        browser: [
+          "The program that runs the website, such as Chrome or Safari.",
+          "The player that runs your build.",
+        ],
+        client: [
+          "The side that asks for things and shows them to a person; here, the code running in the browser.",
+          "A player's game instance.",
+        ],
+        server: [
+          "A program on another computer that waits for requests and answers them.",
+          "A dedicated game server.",
+        ],
+        "web app": [
+          "The website itself: its pages and its small server-side routes. Ours is built with Next.js.",
+          "The game build plus its backend calls.",
+        ],
+        "Next.js": [
+          "A framework (a ready-made structure) for building websites with React.",
+          "Like the engine's project structure.",
+        ],
+        React: [
+          "A library that redraws the screen when the data it shows changes.",
+          "UI that is bound to data.",
+        ],
+        "React Three Fiber": [
+          "Lets us describe a Three.js 3D scene as React components.",
+          "The Hierarchy written as code.",
+        ],
+        "Three.js": [
+          "The 3D drawing library for the browser.",
+          "The renderer and Transform system.",
+        ],
+        gizmo: [
+          "The move, rotate and scale handles on a selected object.",
+          "The Scene view move tool.",
+        ],
+        store: [
+          "One place in memory that holds the app's data; screens read from it. Ours is Zustand.",
+          "A single manager object holding the game state.",
+        ],
+        Zustand: [
+          "The small library we use for the store.",
+          "A ScriptableObject-like shared state with change events.",
+        ],
+        subscribe: [
+          "To ask to be told whenever something changes.",
+          "Adding a listener to a UnityEvent.",
+        ],
+        Zod: [
+          "A library that checks at runtime that data has the expected shape.",
+          "Validating a loaded save file before using it.",
+        ],
+        schema: [
+          "A written description of what valid data looks like.",
+          "A serializable class, enforced strictly.",
+        ],
+        Yjs: [
+          "A library of shared data types that merge changes from many people automatically.",
+          "No built-in equivalent.",
+        ],
+        CRDT: [
+          "Conflict-free replicated data type: data designed so copies edited separately always combine to the same result.",
+          "No built-in equivalent.",
+        ],
+        "Y.Doc": [
+          "One Yjs shared document. Each of our online scenes is one.",
+          "A scene file that several people can write to at once.",
+        ],
+        binding: [
+          "The code that keeps two things in step; here, the editor's scene and the Y.Doc (sceneBinding.ts).",
+          "A sync component between two objects.",
+        ],
+        update: [
+          "A small packet of bytes describing a change to a Y.Doc.",
+          "A delta in network state sync.",
+        ],
+        transaction: [
+          "A group of changes applied together, as one.",
+          "Applying several edits in one frame.",
+        ],
+        origin: [
+          'A label on a transaction saying who made it. Our own are marked "local".',
+          "A sender id on an event.",
+        ],
+        echo: [
+          "Your own change coming back to you and being sent again, over and over.",
+          "Two events that keep triggering each other.",
+        ],
+        IndexedDB: [
+          "A database built into the browser, kept on your own computer.",
+          "Files in persistentDataPath.",
+        ],
+        WebSocket: [
+          "A connection that stays open so both sides can send messages at any time.",
+          "A persistent socket connection.",
+        ],
+        HTTP: [
+          "The ordinary web request: the client asks, the server answers, done.",
+          "UnityWebRequest.",
+        ],
+        API: [
+          "The set of requests a program accepts from other programs.",
+          "The public methods of a class.",
+        ],
+        REST: [
+          "A common style of HTTP API with one address per thing.",
+          "None.",
+        ],
+        provider: [
+          "The Yjs piece that carries updates between a document and a server (HocuspocusProvider).",
+          "The network transport component.",
+        ],
+        Hocuspocus: [
+          "A ready-made server for Yjs documents, running on Node.js.",
+          "A relay server with login hooks.",
+        ],
+        "Node.js": [
+          "Runs JavaScript outside the browser, for example on a server.",
+          "The runtime that runs C# outside the editor.",
+        ],
+        token: [
+          "A signed pass saying who may do what, until when. The server can detect tampering.",
+          "A session ticket from a login service.",
+        ],
+        signature: [
+          "A code made with a secret key. Changing the data breaks the match.",
+          "A checksum only the owner of the secret can produce.",
+        ],
+        OAuth: [
+          "Signing in through another service (here GitHub) without giving us your password.",
+          "Sign in with Google Play.",
+        ],
+        database: [
+          "A program that stores data safely and answers questions about it.",
+          "A save system on a server.",
+        ],
+        Postgres: [
+          "The database we use (PostgreSQL). Online it is hosted by Neon.",
+          "None.",
+        ],
+        "object storage": [
+          "A service for keeping big files by name. Ours is Backblaze B2.",
+          "A remote asset bundle host.",
+        ],
+        hash: [
+          "A short fingerprint computed from a file's bytes. Same bytes, same fingerprint.",
+          "Like an asset's GUID, but made from the content.",
+        ],
+        debounce: [
+          "Waiting for changes to pause before acting, so ten quick edits cause one save.",
+          "A cooldown timer on autosave.",
+        ],
+        awareness: [
+          "Short-lived information about people: name, colour, selection, pointer. Never saved.",
+          "Player presence data.",
+        ],
+        deploy: [
+          "To put the program on a hosting service so others can use it.",
+          "Releasing a build.",
+        ],
+        Vercel: ["The service hosting our web app.", "A build host."],
+        Render: [
+          "The service hosting our collab server. On the free plan it sleeps when idle.",
+          "A server host.",
+        ],
+      };
+    </script>
+    <script src="00-stage-data.js"></script>
+    <script src="stage.js"></script>
+    <script src="terms.js"></script>
+  </body>
+</html>

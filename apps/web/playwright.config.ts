@@ -2,6 +2,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import { COLLAB_TEST_PORT, COLLAB_TEST_SECRET } from "./e2e/collabSettings";
+import { GUEST_COOKIE, GUEST_COOKIE_VALUE } from "./src/auth/guestCookie";
 
 /**
  * End-to-end tests: a real browser opens the real editor and clicks through it (see e2e/). Run them with
@@ -21,6 +22,24 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: "http://localhost:3000",
+    // Every test starts as someone who pressed "Continue without an account" on the login page, so the home screen opens
+    // as it always did, whether or not this dev server has accounts (and so the login page in front of it). A test that
+    // needs a first-time visitor passes an empty storageState itself. Contexts made with browser.newContext() get this too.
+    storageState: {
+      cookies: [
+        {
+          name: GUEST_COOKIE,
+          value: GUEST_COOKIE_VALUE,
+          domain: "localhost",
+          path: "/",
+          expires: -1,
+          httpOnly: true,
+          secure: false,
+          sameSite: "Lax",
+        },
+      ],
+      origins: [],
+    },
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
     launchOptions: {

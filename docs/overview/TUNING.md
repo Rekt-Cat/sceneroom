@@ -805,3 +805,22 @@ value and what it does.
 | Setting    | Where                                | Our value | What it does                                                                                                                    |
 | ---------- | ------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `GLIDE_MS` | `apps/web/src/collab/remoteGlide.ts` | 250       | How long an object someone else moved takes to glide to its new place. 0 would make it jump; longer looks softer but lags more. |
+
+## Claude Code subagents
+
+| Setting  | Where                 | Our value                                          | What it does                                                          |
+| -------- | --------------------- | -------------------------------------------------- | --------------------------------------------------------------------- |
+| `model`  | `.claude/agents/*.md` | architect `opus`, reviewer `opus`, tester `sonnet` | Which model the helper runs on. `inherit` uses the main chat's model. |
+| `effort` | `.claude/agents/*.md` | architect `high`, reviewer `high`, tester `medium` | How much the model thinks. Higher is slower and uses more.            |
+| `tools`  | `.claude/agents/*.md` | see each file                                      | What the helper may use. Leaving the line out gives it all tools.     |
+
+## The login page (2026-12-02)
+
+| Setting                  | Where                                                                  | Our value                            | What it does                                                                                                                              |
+| ------------------------ | ---------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOGIN_PAGE`             | `apps/web/.env.local`, Vercel settings                                 | not set (= `on`)                     | `off` stops sending first-time visitors to `/login` (emergency switch; Vercel needs a Redeploy). Wrong values count as `on`.              |
+| `sceneroom-guest` cookie | `apps/web/src/auth/guestCookie.ts`                                     | no expiry (until the browser closes) | How long "Continue without an account" is remembered. Add `maxAge` (seconds) to remember it longer.                                       |
+| Sign-in providers        | `apps/web/src/auth/providers.ts` and the `*_CLIENT_ID/SECRET` settings | GitHub                               | Which buttons appear: one per registry entry whose two settings are both set.                                                             |
+| `trustedProviders`       | `apps/web/src/server/auth.ts`                                          | empty                                | Providers whose emails are trusted without checking, for linking a second sign-in method. Keep empty unless the provider verifies emails. |
+| Sign-in session length   | Better Auth default (not set by us)                                    | 7 days, renewed daily                | How long a sign-in lasts. Better Auth's library default, read in its docs; change with `session.expiresIn` in `auth.ts`.                  |
+| `MAX_LENGTH`             | `apps/web/src/auth/returnPath.ts`                                      | 512 characters                       | The longest return address accepted after sign-in; longer ones go to the home screen.                                                     |

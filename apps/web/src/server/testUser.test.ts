@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TEST_USER_HEADER, testUserId } from "./session";
+import { TEST_USER_HEADER, testUserId } from "./testUser";
 
 afterEach(() => vi.unstubAllEnvs());
 const asking = (id: string) => new Headers({ [TEST_USER_HEADER]: id });

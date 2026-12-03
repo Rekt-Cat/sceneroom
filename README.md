@@ -23,6 +23,22 @@ TypeScript, Next.js (React), three.js via React Three Fiber, Zustand, Zod, Yjs a
 Prisma (in Docker), Better Auth, Vitest and Playwright for tests, GitHub Actions. Why each tool and not its alternatives:
 `docs/overview/WHY-THESE-TOOLS.md`.
 
+**Where it runs (all on free plans):** the web app on Vercel, the collab server on Render, the database on Neon (Postgres) and
+big files in a Backblaze B2 bucket.
+
+## How the repository is organised
+
+A pnpm and Turborepo monorepo:
+
+| Folder                | What is in it                                                   |
+| --------------------- | --------------------------------------------------------------- |
+| `apps/web`            | The Next.js app: the editor, sign-in and the projects API       |
+| `apps/collab-server`  | The live-sync server (Hocuspocus) and its file routes           |
+| `packages/shared`     | Scene types, rules and the scene-to-Yjs code, used by both apps |
+| `packages/db`         | The accounts database: Prisma schema, migrations, roles         |
+| `packages/link-token` | Signed tokens for the collab server                             |
+| `docs/`               | Plan, decisions, design documents, setup guides and diagrams    |
+
 ## Run it
 
 ```
@@ -30,8 +46,21 @@ pnpm install
 pnpm dev                                          # the editor at http://localhost:3000 (works alone)
 ```
 
+Checks, from the repository root: `pnpm check-types`, `pnpm lint`, `pnpm test` (about 1,800 unit and integration tests; the ones
+that need Postgres are skipped when it is not running) and `pnpm test:e2e` (about 40 browser tests with Playwright, set up in
+`docs/overview/DECISIONS.md`). GitHub Actions runs the same checks on every pull request.
+
 The online part and accounts also need Postgres, a GitHub OAuth app and the collab server; the steps are in
 `docs/dev/SETUP-ACCOUNTS.md`. Node and pnpm versions are pinned (`.node-version`, `package.json`).
+
+## Built with AI helpers
+
+The project is built with Claude Code, with rules the helpers must follow:
+
+- `CLAUDE.md` and `AGENTS.md`: the project rules (structure, commands, code practices).
+- `.claude/agents/`: three helpers for planning (`architect`), reviewing (`reviewer`) and testing (`tester`).
+- `docs/dev/RISK-CHECKS.md`: the checklist for cost, stored data, permissions and accessibility that every change is checked
+  against.
 
 ## Where to read more
 

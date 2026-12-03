@@ -1,0 +1,760 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SceneRoom session 1: what runs when the site opens</title>
+    <link rel="stylesheet" href="lesson.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Session 1: what runs when the site opens</h1>
+      <p class="dim">
+        Nine scripts: four pages, four settings files and the test hooks. Words
+        with a dotted underline are technical terms: click one to see what it
+        means.
+      </p>
+      <p class="dim">
+        Checked against the code on 2026-11-26: branch feature/collab-design,
+        commit 5685e74, with uncommitted changes.
+      </p>
+
+      <h2>The story</h2>
+      <div class="card story">
+        <p>
+          Ben gets a message: "open our room scene". He types the address. His
+          <span class="term">browser</span> knows nothing about SceneRoom yet.
+          Something has to look at the address and decide what to show: the list
+          of projects, one project's editor, or an invitation.
+        </p>
+        <p>
+          That is the job of the <span class="term">routes</span>. In SceneRoom
+          the folders are the routes: a file at
+          <code>app/p/[projectId]/page.tsx</code> answers every address that
+          looks like <code>/p/something</code>.
+        </p>
+        <p>
+          Ben lands on the editor. The page appears first, but the 3D view
+          cannot be built on the <span class="term">server</span>, which has no
+          graphics card or window. So the 3D part is loaded only in the browser.
+          Meanwhile the editor reads Ben's saved project from his own computer.
+          It must finish reading <em>before</em> it starts saving, or the
+          starting cube would overwrite his real room. Only then does it go
+          online.
+        </p>
+        <p>
+          Behind all this sit settings files that nobody sees while using the
+          site. They decide how the code is built, checked and tested. When one
+          of them is wrong, the site may not start at all.
+        </p>
+      </div>
+
+      <h2>The animated walkthrough: opening a project</h2>
+      <div class="card">
+        <div class="scroll">
+          <svg
+            viewBox="0 0 1040 430"
+            role="img"
+            aria-label="Diagram of what runs, in order, when a project page opens"
+          >
+            <rect class="zone" x="10" y="10" width="250" height="410" rx="12" />
+            <text class="zt" x="22" y="30">Routing (Next.js)</text>
+            <rect
+              class="zone"
+              x="290"
+              y="10"
+              width="460"
+              height="410"
+              rx="12"
+            />
+            <text class="zt" x="302" y="30">
+              The editor page, in the browser
+            </text>
+            <rect
+              class="zone"
+              x="780"
+              y="10"
+              width="250"
+              height="410"
+              rx="12"
+            />
+            <text class="zt" x="792" y="30">What it starts</text>
+            <g id="wires"></g>
+            <g id="boxes"></g>
+            <circle id="packet" r="9" cx="-20" cy="-20" />
+          </svg>
+        </div>
+        <div class="controls">
+          <button id="prev">◀ Back</button>
+          <button id="play">▶ Play</button>
+          <button id="next">Next ▶</button>
+          <label for="speed"
+            >Seconds per step
+            <input id="speed" type="range" min="3" max="20" value="9" />
+            <output id="speedOut">9</output></label
+          >
+          <button id="speedReset">Reset speed</button>
+          <button id="restart">Start over</button>
+        </div>
+        <div class="dots" id="dots"></div>
+        <div id="caption" aria-live="polite"></div>
+      </div>
+
+      <h2>The scripts, one by one</h2>
+      <p class="dim">Paths start at <code>apps/web/</code>.</p>
+
+      <div class="card script">
+        <h3>1. layout.tsx: the frame around every page</h3>
+        <p class="path">src/app/layout.tsx</p>
+        <dl class="step">
+          <dt>What it does</dt>
+          <dd>
+            Writes the outer <code>&lt;html&gt;</code> and
+            <code>&lt;body&gt;</code>, loads two fonts and the global styles,
+            and sets the page title and description (<span class="term"
+              >metadata</span
+            >).
+          </dd>
+          <dt>When it runs</dt>
+          <dd>
+            For every page. Next.js puts the page inside it as
+            <code>children</code>. This is the
+            <span class="term">root layout</span>, which Next.js requires.
+          </dd>
+          <dt>How it works</dt>
+          <dd>
+            <code>Geist(...)</code> from <code>next/font/google</code> returns a
+            class name that defines a <span class="term">CSS variable</span>.
+            The layout puts both class names on <code>&lt;html&gt;</code>, so
+            any style can use the fonts. Per the Next.js docs, the font files
+            are served from our own site, so the visitor's browser does not ask
+            Google.
+          </dd>
+          <dt>Without it</dt>
+          <dd>The app does not build: there is no page frame.</dd>
+        </dl>
+        <pre><code>export default function RootLayout({ children }) {
+  return (
+    &lt;html lang="en" className={`${geistSans.variable} ${geistMono.variable} ...`}&gt;
+      &lt;body className="min-h-full flex flex-col"&gt;{children}&lt;/body&gt;
+    &lt;/html&gt;
+  );
+}</code></pre>
+      </div>
+
+      <div class="card script">
+        <h3>2. page.tsx: the home address</h3>
+        <p class="path">src/app/page.tsx</p>
+        <dl class="step">
+          <dt>What it does</dt>
+          <dd>
+            Answers the address <code>/</code> and shows
+            <code>HomeScreen</code>, the list of your projects.
+          </dd>
+          <dt>How it works</dt>
+          <dd>
+            It only returns one <span class="term">component</span>. The page
+            file stays small, and the real screen lives in
+            <code>components/home/HomeScreen.tsx</code> (session 9).
+          </dd>
+          <dt>Kind</dt>
+          <dd>
+            A <span class="term">Server Component</span>.
+            <code>HomeScreen</code> is a
+            <span class="term">Client Component</span>, because it reads the
+            browser's storage.
+          </dd>
+          <dt>Without it</dt>
+          <dd>Opening the site's main address gives "not found".</dd>
+        </dl>
+        <pre><code>export default function Home() {
+  return &lt;HomeScreen /&gt;;
+}</code></pre>
+      </div>
+
+      <div class="card script">
+        <h3>3. p/[projectId]/page.tsx: one project</h3>
+        <p class="path">src/app/p/[projectId]/page.tsx</p>
+        <dl class="step">
+          <dt>What it does</dt>
+          <dd>
+            Reads the project's id from the address and hands it to
+            <code>EditorShell</code>, the whole editor screen.
+          </dd>
+          <dt>How it works</dt>
+          <dd>
+            The square brackets make a <span class="term">dynamic route</span>.
+            In this Next.js version <code>params</code> is a
+            <span class="term">Promise</span>, so the function is
+            <code>async</code> and uses <code>await</code>.
+          </dd>
+          <dt>Security note</dt>
+          <dd>
+            This page does not check who you are. A local project exists only in
+            your own browser. Online access is checked by the servers when the
+            editor connects (sessions 20 to 25).
+          </dd>
+          <dt>Without it</dt>
+          <dd>No project can be opened.</dd>
+        </dl>
+        <pre><code>export default async function ProjectPage({ params }) {
+  const { projectId } = await params;
+  return &lt;EditorShell projectId={projectId} /&gt;;
+}</code></pre>
+      </div>
+
+      <div class="card script">
+        <h3>4. invite/[token]/page.tsx: an invitation link</h3>
+        <p class="path">src/app/invite/[token]/page.tsx</p>
+        <dl class="step">
+          <dt>What it does</dt>
+          <dd>
+            Reads the secret from the address and shows
+            <code>InviteScreen</code>.
+          </dd>
+          <dt>How it works</dt>
+          <dd>
+            It also sets <code>referrer: "no-referrer"</code>. Normally a
+            browser may tell the next site which address you came from (the
+            <span class="term">Referer header</span>). Here the address holds a
+            secret, so that is switched off.
+          </dd>
+          <dt>Without it</dt>
+          <dd>Invitation links lead nowhere.</dd>
+        </dl>
+        <pre><code>export const metadata = {
+  title: "Invitation | SceneRoom",
+  referrer: "no-referrer",
+};</code></pre>
+      </div>
+
+      <div class="card script">
+        <h3>5. next.config.ts: how the app is built</h3>
+        <p class="path">next.config.ts</p>
+        <dl class="step">
+          <dt>What it does</dt>
+          <dd>Settings for Next.js. We set two things.</dd>
+          <dt>When it runs</dt>
+          <dd>
+            When the development server starts and when the app is built, not in
+            the visitor's browser.
+          </dd>
+          <dt>How it works</dt>
+          <dd>
+            <code>transpilePackages</code> tells Next.js to
+            <span class="term">transpile</span> our database package, which is
+            plain TypeScript source in this repo. The
+            <code>turbopack.rules</code> entry sends every
+            <code>.css</code> file through the Tailwind
+            <span class="term">loader</span>, so class names such as
+            <code>flex</code> become real styles.
+          </dd>
+          <dt>Without it</dt>
+          <dd>
+            Without the Tailwind rule I expect the editor to appear unstyled. I
+            did not try it.
+          </dd>
+        </dl>
+        <pre><code>transpilePackages: ["@sceneroom/db"],
+turbopack: {
+  rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
+},</code></pre>
+      </div>
+
+      <div class="card script">
+        <h3>6. eslint.config.mjs: the code checker</h3>
+        <p class="path">eslint.config.mjs</p>
+        <dl class="step">
+          <dt>What it does</dt>
+          <dd>
+            Sets the rules for <span class="term">ESLint</span>, which reads the
+            code and reports likely mistakes without running it.
+          </dd>
+          <dt>When it runs</dt>
+          <dd>
+            <code>pnpm lint</code>, and your editor if it has the ESLint
+            extension.
+          </dd>
+          <dt>How it works</dt>
+          <dd>
+            It takes Next.js's ready-made rule sets (speed rules and TypeScript
+            rules) and skips generated folders, including what Playwright
+            writes.
+          </dd>
+          <dt>Without it</dt>
+          <dd>
+            The app still runs, but mistakes that the type checker misses are no
+            longer reported.
+          </dd>
+        </dl>
+        <pre><code>defineConfig([
+  ...nextVitals,
+  ...nextTs,
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts",
+                 "playwright-report/**", "test-results/**"]),
+]);</code></pre>
+      </div>
+
+      <div class="card script">
+        <h3>7. vitest.config.ts: the fast tests</h3>
+        <p class="path">vitest.config.ts</p>
+        <dl class="step">
+          <dt>What it does</dt>
+          <dd>
+            Settings for <span class="term">Vitest</span>, which runs the
+            <span class="term">unit tests</span>.
+          </dd>
+          <dt>When it runs</dt>
+          <dd><code>pnpm test</code>.</dd>
+          <dt>How it works</dt>
+          <dd>
+            It teaches the tests the <code>@/</code> shortcut for
+            <code>src/</code>, the same one <code>tsconfig.json</code> gives the
+            app. It also leaves the <code>e2e/</code> folder to Playwright.
+          </dd>
+          <dt>Without it</dt>
+          <dd>
+            Tests that import <code>@/...</code> fail to find files, and Vitest
+            would try to run the browser tests.
+          </dd>
+        </dl>
+        <pre><code>resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+test: { exclude: [...configDefaults.exclude, "e2e/**"] },</code></pre>
+      </div>
+
+      <div class="card script">
+        <h3>8. playwright.config.ts: the browser tests</h3>
+        <p class="path">playwright.config.ts</p>
+        <dl class="step">
+          <dt>What it does</dt>
+          <dd>
+            Settings for <span class="term">Playwright</span>, which drives a
+            real browser through the editor (<span class="term"
+              >end-to-end tests</span
+            >).
+          </dd>
+          <dt>When it runs</dt>
+          <dd><code>pnpm test:e2e</code>.</dd>
+          <dt>How it works</dt>
+          <dd>
+            <ul>
+              <li>
+                <code>workers: 1</code>: one test at a time, because they share
+                the development server.
+              </li>
+              <li>
+                Chromium draws 3D with a software renderer, so no graphics card
+                or screen is needed.
+              </li>
+              <li>
+                <code>webServer</code> starts the web app, and a second collab
+                server on port 1235 that keeps its documents in memory, so each
+                run starts clean. Servers already running are reused.
+              </li>
+              <li>
+                <code>SCENEROOM_TEST_AUTH=1</code> lets tests pretend to be
+                signed in with a request header.
+              </li>
+              <li>
+                On failure it keeps a screenshot and a
+                <span class="term">trace</span>.
+              </li>
+            </ul>
+          </dd>
+          <dt>Gotcha</dt>
+          <dd>
+            If your own <code>pnpm dev</code> is already running without those
+            settings, the account tests skip themselves.
+          </dd>
+          <dt>Without it</dt>
+          <dd>
+            Playwright would not know which servers to start or which address to
+            open.
+          </dd>
+        </dl>
+        <pre><code>webServer: [
+  { command: "pnpm dev", url: "http://localhost:3000", reuseExistingServer: true, ... },
+  { command: "pnpm start", cwd: "../collab-server", ... env: { DB_PATH: ":memory:", ... } },
+],</code></pre>
+      </div>
+
+      <div class="card script">
+        <h3>9. testHooks.ts: a side door for the browser tests</h3>
+        <p class="path">src/testHooks.ts · used by e2e/helpers.ts</p>
+        <dl class="step">
+          <dt>What it does</dt>
+          <dd>
+            Puts a small object, <code>window.__sceneroom</code>, on the page.
+            Tests use it to read facts (is the mesh closed? how many pixels are
+            painted? where is an object drawn?) and to set up situations (select
+            the points inside a box, move them, set a colour).
+          </dd>
+          <dt>When it runs</dt>
+          <dd>
+            <code>EditorShell</code> calls <code>installTestHooks()</code> when
+            the editor opens, and calls the returned function to remove the
+            hooks when it closes.
+          </dd>
+          <dt>How it works</dt>
+          <dd>
+            It reads the <span class="term">stores</span> and the saved files,
+            and does its changes through the same store actions the buttons use.
+            Clicking exact faces in a 3D view by pixel would break easily, which
+            is why this exists.
+          </dd>
+          <dt>Safety</dt>
+          <dd>
+            The first line returns early in a
+            <span class="term">production build</span>. Even if someone used
+            these in development, they only act on that person's own browser,
+            and the servers still check permissions.
+          </dd>
+          <dt>Without it</dt>
+          <dd>
+            The editor works the same; browser tests that use the hooks fail.
+          </dd>
+        </dl>
+        <pre><code>export function installTestHooks(): () =&gt; void {
+  if (process.env.NODE_ENV === "production") return () =&gt; undefined;
+  window.__sceneroom = { /* meshFacts, selectBox, moveSelected, ... */ };
+  return () =&gt; { delete window.__sceneroom; };
+}</code></pre>
+      </div>
+
+      <h2>The concept: server and client components</h2>
+      <div class="card">
+        <dl class="step">
+          <dt>In one sentence</dt>
+          <dd>
+            A Server Component is run on the server and sends its result; a
+            Client Component also runs in the browser, so it can react to clicks
+            and use browser features.
+          </dd>
+          <dt>Unity comparison</dt>
+          <dd>
+            A Client Component is like a MonoBehaviour: it has state and reacts
+            while the game runs. A Server Component is closer to content
+            prepared before the player sees it.
+            <strong>Where it breaks:</strong> a Server Component can run on
+            every visit, not only at build time.
+          </dd>
+          <dt>Tiny example</dt>
+          <dd>
+            <code>page.tsx</code> has no <code>"use client"</code> line, so it
+            is a Server Component. <code>EditorShell.tsx</code> starts with
+            <code>"use client"</code>.
+          </dd>
+          <dt>Caveat</dt>
+          <dd>
+            "Client Component" does not mean browser only. Next.js also prepares
+            its first picture on the server. That is why the 3D view is loaded
+            with <code>ssr: false</code> in
+            <code>ViewportLoader.tsx</code> (<span class="term">SSR</span> off).
+          </dd>
+          <dt>Another caveat</dt>
+          <dd>
+            In development, React's <span class="term">Strict Mode</span> (on by
+            default with the app router, per the installed docs) starts effects,
+            stops them and starts them again. That is why every
+            <span class="term">effect</span> in <code>EditorShell</code> that
+            starts something returns a way to stop it.
+          </dd>
+        </dl>
+      </div>
+
+      <h2>Interview corner</h2>
+      <div class="card">
+        <details>
+          <summary>How does your app know what to show for an address?</summary>
+          <p>
+            Next.js uses folder-based routing. <code>app/page.tsx</code> is the
+            home screen, <code>app/p/[projectId]/page.tsx</code> is the editor
+            for any project id, and <code>app/invite/[token]/page.tsx</code> is
+            the invitation page. A shared root layout wraps them.
+          </p>
+        </details>
+        <details>
+          <summary>Why is the 3D view loaded without server rendering?</summary>
+          <p>
+            It needs WebGL, a window and a canvas, which exist only in the
+            browser. A dynamic import with <code>ssr: false</code>, placed in a
+            Client Component, loads it there and shows a loading message
+            meanwhile.
+          </p>
+        </details>
+        <details>
+          <summary>
+            Why does the editor finish restoring before it saves or goes online?
+          </summary>
+          <p>
+            The editor starts with a default scene. If saving or syncing began
+            first, that default could overwrite the real project.
+          </p>
+        </details>
+        <details>
+          <summary>
+            What is the difference between your unit tests and browser tests?
+          </summary>
+          <p>
+            Vitest checks logic in isolation and is fast. Playwright starts the
+            real servers and drives a real browser, which is slower but proves
+            the parts work together.
+          </p>
+        </details>
+        <details>
+          <summary>
+            You expose test hooks on the window. Is that a security problem?
+          </summary>
+          <p>
+            They are not installed in a production build. They also only touch
+            the local page, and every permission is enforced on the servers, so
+            a browser-side hook cannot grant access.
+          </p>
+        </details>
+      </div>
+
+      <h2>Your turn</h2>
+      <div class="card">
+        <p>Answer in your own words in the chat:</p>
+        <ol>
+          <li>
+            Which file answers the address <code>/p/abc123</code>, and what does
+            it do with <code>abc123</code>?
+          </li>
+          <li>
+            Why must restoring the saved project finish before saving starts?
+          </li>
+          <li>
+            What would go wrong if an effect started a connection but returned
+            no way to stop it?
+          </li>
+        </ol>
+      </div>
+
+      <h2>Words used in this lesson</h2>
+      <div class="card">
+        <input
+          type="search"
+          id="filter"
+          placeholder="Search the words"
+          aria-label="Search the words"
+        />
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Word</th>
+                <th>What it means</th>
+                <th>Unity comparison</th>
+              </tr>
+            </thead>
+            <tbody id="glossary"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+    <div id="pop" role="status"></div>
+
+    <script>
+      const TERMS = {
+        browser: [
+          "The program that runs the website, such as Chrome.",
+          "The player that runs your build.",
+        ],
+        server: [
+          "A program on another computer that waits for requests and answers them.",
+          "A dedicated server.",
+        ],
+        route: [
+          "The rule that says which code answers which address.",
+          "Choosing which scene to load from a name.",
+        ],
+        "dynamic route": [
+          "A route with a changing part, written in [square brackets]. /p/[projectId] matches every project.",
+          "One scene that loads whichever save id it is given.",
+        ],
+        component: [
+          "A function that describes a piece of the screen.",
+          "A prefab with its script.",
+        ],
+        "Server Component": [
+          "A component run on the server; it sends its result to the browser and cannot react to clicks.",
+          "Content prepared before the player sees it.",
+        ],
+        "Client Component": [
+          'A component that also runs in the browser, so it can hold state and react. Marked with "use client".',
+          "A MonoBehaviour.",
+        ],
+        SSR: [
+          "Server-side rendering: preparing the page's first HTML on the server.",
+          "None.",
+        ],
+        "root layout": [
+          "The outermost frame shared by all pages.",
+          "A persistent bootstrap scene around every other scene.",
+        ],
+        metadata: [
+          "Information about a page, such as its title, which is not shown in the page body.",
+          "Player settings such as the product name.",
+        ],
+        "CSS variable": [
+          "A named value in styles that other styles can reuse.",
+          "A shared constant for a colour or font.",
+        ],
+        Promise: [
+          "A value that will arrive later. await waits for it.",
+          "A coroutine or Task result.",
+        ],
+        "Referer header": [
+          "A note the browser may send, saying which address you came from. The spelling is historical.",
+          "None.",
+        ],
+        transpile: [
+          "To turn code in one form, such as TypeScript, into another that can run, such as JavaScript.",
+          "Compiling C# to IL.",
+        ],
+        loader: [
+          "A step that transforms a file while the app is built.",
+          "An asset importer.",
+        ],
+        ESLint: [
+          "A tool that reads code and reports likely mistakes.",
+          "Analyzer warnings in your IDE.",
+        ],
+        Vitest: [
+          "The tool that runs our fast tests.",
+          "Edit Mode tests in the Test Runner.",
+        ],
+        "unit test": [
+          "A small automatic check of one piece of logic.",
+          "An Edit Mode test.",
+        ],
+        Playwright: [
+          "A tool that controls a real browser to test the app.",
+          "Play Mode tests that click through the game.",
+        ],
+        "end-to-end test": [
+          "A test that uses the whole app the way a person would.",
+          "A full Play Mode run.",
+        ],
+        trace: [
+          "A recording of a test run that you can replay to see what happened.",
+          "A profiler capture with screenshots.",
+        ],
+        store: [
+          "One place in memory that holds the app's data. Ours are Zustand stores.",
+          "A manager object holding game state.",
+        ],
+        "production build": [
+          "The finished, optimised version that real visitors use.",
+          "A release build.",
+        ],
+        effect: [
+          "Code React runs after the screen is drawn, often to start something; it can return a function that stops it.",
+          "OnEnable with its matching OnDisable.",
+        ],
+        "Strict Mode": [
+          "A development-only React check that runs some things twice to expose mistakes.",
+          "None.",
+        ],
+      };
+
+      /* id: [x, y, title, subtitle]; each box is 200 x 52 */
+      const BOXES = {
+        address: [35, 50, "Address", "/p/abc123"],
+        layout: [35, 170, "layout.tsx", "html, fonts, styles"],
+        page: [35, 290, "p/[projectId]/page", "reads the id"],
+        shell: [420, 60, "EditorShell", "the editor screen"],
+        loader: [420, 190, "ViewportLoader", "3D view, browser only"],
+        hooks: [420, 320, "testHooks", "development only"],
+        persist: [805, 60, "startPersistence", "restore, then save"],
+        collab: [805, 190, "connectCollab", "only if saved or linked"],
+        plants: [805, 320, "Other starters", "layout, plants, views"],
+      };
+
+      const STEPS = [
+        {
+          title: "You open the address",
+          path: ["address", "layout"],
+          what: "The browser asks the web app for <code>/p/abc123</code>. Next.js finds the matching <span class='term'>route</span> and uses the <span class='term'>root layout</span> around it.",
+          unity: "Loading a scene inside a persistent bootstrap scene.",
+          code: "src/app/layout.tsx",
+          wrong: "An address that matches no folder shows a 'not found' page.",
+        },
+        {
+          title: "The page reads the id",
+          path: ["layout", "page"],
+          what: "The bracketed folder is a <span class='term'>dynamic route</span>. The page awaits <code>params</code> and takes <code>projectId</code>.",
+          unity: "Receiving a parameter when a scene loads.",
+          code: "src/app/p/[projectId]/page.tsx",
+          wrong:
+            "The id is not checked here. A wrong one is discovered when the project is looked for.",
+        },
+        {
+          title: "The editor screen is shown",
+          path: ["page", "shell"],
+          what: "<code>EditorShell</code>, a <span class='term'>Client Component</span>, lays out the top bar, the hierarchy, the 3D area and the Inspector. Then its <span class='term'>effects</span> start things.",
+          unity: "Awake builds the UI, then OnEnable starts the systems.",
+          code: "components/viewport/EditorShell.tsx (session 10)",
+          wrong:
+            "In development, effects start twice because of <span class='term'>Strict Mode</span>.",
+        },
+        {
+          title: "The 3D view loads in the browser",
+          path: ["shell", "loader"],
+          what: "<code>ViewportLoader</code> imports the 3D view only in the browser (<span class='term'>SSR</span> off) and shows 'Loading 3D viewport' until it arrives.",
+          unity: "Asynchronous loading with a loading label.",
+          code: "components/viewport/ViewportLoader.tsx (session 10)",
+          wrong:
+            "Running 3D code on the server would fail: there is no window or canvas.",
+        },
+        {
+          title: "Is this an online project?",
+          path: ["shell", "shell"],
+          what: "The editor looks for <code>?collab=</code> in the address, then <code>?online=account</code>, then a connection saved in this browser. A new one is remembered for next time.",
+          unity: "Reading launch arguments, then PlayerPrefs.",
+          code: "EditorShell.tsx, collabParams.ts, accountParams.ts, savedConnection.ts",
+          wrong:
+            "Invalid settings in the address are ignored with a console warning.",
+        },
+        {
+          title: "Restore, then save",
+          path: ["shell", "persist"],
+          what: "<code>startPersistence</code> opens the browser's storage and loads the project. Only after that does it watch the <span class='term'>stores</span> and save changes.",
+          unity: "Loading the save file before enabling autosave.",
+          code: "persistence/startPersistence.ts (session 8)",
+          wrong:
+            "No such project: 'This project was not found'. Unreadable data: saving stays off to protect it.",
+        },
+        {
+          title: "Go online, if asked",
+          path: ["shell", "collab"],
+          what: "With a connection, <code>connectCollab</code> starts <code>startCollab</code>, which waits until the restore has finished before it shares the scene.",
+          unity: "Joining a room after your local data is loaded.",
+          code: "collab/collabController.ts, collab/startCollab.ts (session 18)",
+          wrong: "A refused connection shows a message; local work carries on.",
+        },
+        {
+          title: "The smaller starters",
+          path: ["shell", "plants"],
+          what: "Other effects load your saved plants, panel widths and chosen views, watch edit mode, keep prefab copies in step and listen for keyboard shortcuts.",
+          unity: "Several managers starting in OnEnable.",
+          code: "EditorShell.tsx",
+          wrong:
+            "These are separate effects, so each can stop itself when the editor closes.",
+        },
+        {
+          title: "The test side door",
+          path: ["shell", "hooks"],
+          what: "In development only, <code>installTestHooks</code> adds <code>window.__sceneroom</code> for the browser tests.",
+          unity: "A debug cheat menu that is removed from release builds.",
+          code: "src/testHooks.ts",
+          wrong:
+            "In a <span class='term'>production build</span> it does nothing.",
+        },
+      ];
+    </script>
+    <script src="lesson.js"></script>
+    <script src="terms.js"></script>
+  </body>
+</html>

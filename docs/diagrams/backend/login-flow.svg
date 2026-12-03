@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" role="img" aria-labelledby="t d" font-family="Inter, system-ui, sans-serif">
+  <title id="t">The login page: where each address goes</title>
+  <desc id="d">A first-time visitor opening the home screen is sent by the proxy to the login page. There they can sign in with GitHub, which returns to a checked address, or continue without an account, which sets a session cookie and opens the home screen. Online project links go to the login page first. Local projects, old collab links and invitations are never sent there. The server routes check the sign-in themselves.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#13202a"/></marker></defs>
+  <rect width="960" height="520" fill="#f2f5f6"/>
+  <text x="32" y="38" font-size="22" font-weight="700" fill="#13202a">The login page: a front door, not a lock</text>
+  <text x="32" y="60" font-size="13" fill="#55656f">src/proxy.ts only looks at cookies. Every server route still checks the sign-in and role itself.</text>
+
+  <rect x="32" y="100" width="190" height="64" rx="12" fill="#fff" stroke="#13202a" stroke-width="2"/>
+  <text x="127" y="128" font-size="14" font-weight="700" text-anchor="middle" fill="#13202a">Open /</text>
+  <text x="127" y="148" font-size="12" text-anchor="middle" fill="#55656f">first-time visitor</text>
+
+  <rect x="290" y="100" width="190" height="64" rx="12" fill="#fff4d6" stroke="#13202a" stroke-width="2"/>
+  <text x="385" y="128" font-size="14" font-weight="700" text-anchor="middle" fill="#13202a">proxy.ts</text>
+  <text x="385" y="148" font-size="12" text-anchor="middle" fill="#55656f">no cookie: 307 to /login</text>
+
+  <rect x="548" y="100" width="190" height="64" rx="12" fill="#fff" stroke="#0a6c8a" stroke-width="2"/>
+  <text x="643" y="128" font-size="14" font-weight="700" text-anchor="middle" fill="#13202a">/login</text>
+  <text x="643" y="148" font-size="12" text-anchor="middle" fill="#55656f">logo + card</text>
+
+  <rect x="548" y="250" width="190" height="64" rx="12" fill="#fff" stroke="#13202a" stroke-width="2"/>
+  <text x="643" y="278" font-size="14" font-weight="700" text-anchor="middle" fill="#13202a">Sign in with GitHub</text>
+  <text x="643" y="298" font-size="12" text-anchor="middle" fill="#55656f">comes back to a checked address</text>
+
+  <rect x="290" y="250" width="190" height="64" rx="12" fill="#fff" stroke="#13202a" stroke-width="2"/>
+  <text x="385" y="278" font-size="14" font-weight="700" text-anchor="middle" fill="#13202a">Continue without</text>
+  <text x="385" y="298" font-size="12" text-anchor="middle" fill="#55656f">an account: guest cookie</text>
+
+  <rect x="32" y="250" width="190" height="64" rx="12" fill="#e3f4e8" stroke="#13202a" stroke-width="2"/>
+  <text x="127" y="278" font-size="14" font-weight="700" text-anchor="middle" fill="#13202a">Home screen</text>
+  <text x="127" y="298" font-size="12" text-anchor="middle" fill="#55656f">cookie lasts until browser closes</text>
+
+  <path d="M222 132H286" stroke="#13202a" stroke-width="2" fill="none" marker-end="url(#a)"/>
+  <path d="M480 132H544" stroke="#13202a" stroke-width="2" fill="none" marker-end="url(#a)"/>
+  <path d="M643 164V246" stroke="#13202a" stroke-width="2" fill="none" marker-end="url(#a)"/>
+  <path d="M600 164L430 246" stroke="#13202a" stroke-width="2" fill="none" marker-end="url(#a)"/>
+  <path d="M290 282H226" stroke="#13202a" stroke-width="2" fill="none" marker-end="url(#a)"/>
+  <path d="M740 282H820V300" stroke="#13202a" stroke-width="2" fill="none"/>
+  <text x="760" y="262" font-size="12" fill="#55656f">next, or home</text>
+
+  <text x="32" y="372" font-size="13" font-weight="700" fill="#0a6c8a">NOT SENT TO /login</text>
+  <text x="32" y="396" font-size="13" fill="#13202a">/p/&lt;id&gt; (local project) · /p/&lt;id&gt;?collab=… (old link) · /invite/&lt;secret&gt; (own page) · /api/* · signed-in visitors</text>
+  <text x="32" y="430" font-size="13" font-weight="700" fill="#0a6c8a">SENT FIRST</text>
+  <text x="32" y="454" font-size="13" fill="#13202a">/p/&lt;id&gt;?online=account → /login?next=… → after sign-in back to the project (Continue goes home: it needs an account)</text>
+  <text x="32" y="488" font-size="13" fill="#55656f">Emergency switch: LOGIN_PAGE=off in Vercel, then Redeploy. More providers: one entry in src/auth/providers.ts.</text>
+</svg>

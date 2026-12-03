@@ -263,8 +263,7 @@ export default function AccountMembers({ projectId }: { projectId: string }) {
       {isOwner && (
         <div className="flex flex-col gap-2 border-t border-ed-line pt-3">
           <p className="text-xs text-ed-text-2">
-            Invite someone with a link. They sign in with GitHub and join with
-            this role.
+            Invite someone with a link. They sign in and join with this role.
           </p>
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1 text-xs text-ed-text-2">

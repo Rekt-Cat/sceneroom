@@ -35,6 +35,18 @@ COLLAB_SECRET=the same value as in apps/collab-server/.env
 
 For a deployed site (step M9) you make a second OAuth app with the real address.
 
+Optional: `LOGIN_PAGE=off` in `apps/web/.env.local` (or in Vercel, then Redeploy) switches the login page off; it is on by
+default whenever accounts are set up (`docs/backend/LOGIN-PAGE.md`).
+
+### Adding another sign-in provider later (checklist, for example Google)
+
+1. Create the OAuth app with the provider and register **both** redirect addresses:
+   `http://localhost:3000/api/auth/callback/<id>` and `https://sceneroom.vercel.app/api/auth/callback/<id>`.
+2. Put `<ID>_CLIENT_ID` and `<ID>_CLIENT_SECRET` in `apps/web/.env.local` and in Vercel (then Redeploy). Both or neither.
+3. Ask Claude to add the entry to `src/auth/providers.ts` and its test. No database change is needed.
+4. Google only: a consent screen is required; while it is in "testing" only listed test users can sign in. Check that it
+   reports the email as verified, or sign-in with the same email as a GitHub account fails with `account_not_linked`.
+
 ## 3. Starting everything
 
 After the one-time steps above, from the repo root (Docker Desktop must be open; after every restart of the Mac it has to be

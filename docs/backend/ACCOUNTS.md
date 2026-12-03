@@ -1,7 +1,7 @@
 # Accounts, members and the database (step M8 of the online part)
 
 Status: **designed 2026-11-23, built 2026-11-23 to 2026-11-24 (parts M8a to M8f).** The real GitHub round trip is
-checked by hand by the owner (a test cannot do it). Setup of Docker and the GitHub app: `docs/dev/SETUP-ACCOUNTS.md`. Context: `COLLABORATION.md` (sections 9 to 11). Diagram:
+checked by hand by the owner (a test cannot do it). Setup of Docker and the GitHub app: `docs/dev/SETUP-ACCOUNTS.md`. The login page shown before the home screen (added 2026-12-02, provider list, linking policy): `LOGIN-PAGE.md`. Context: `COLLABORATION.md` (sections 9 to 11). Diagram:
 `docs/diagrams/backend/accounts.svg`.
 
 ## 1. What this step adds, in plain words
