@@ -320,14 +320,49 @@ const signin = [
     ],
   },
   {
-    title: "GitHub sends you back with a one-time code",
+    title: "GitHub sends your browser back with a one-time code",
     on: ["gh", "web"],
-    send: ["gh", "web", "one-time code"],
-    say: "GitHub returns the browser to our site with a short-lived code. Our server swaps that code, together with the app's <span class='term'>client secret</span>, for permission to ask GitHub for your name and email. This is the <span class='term'>OAuth</span> flow, done by the library.",
-    from: "GITHUB_CLIENT_SECRET is an environment variable that only the web app's server has.",
-    set: { web: { "from GitHub": "name and email of Ayla" } },
-    code: ["authsetup", 5, 6],
+    send: ["gh", "web", "one-time code (via your browser)"],
+    say: "After you approve, GitHub sends your browser back to our site with a <span class='term'>one-time code</span> in the address. The code is not your name and cannot read anything. It only says 'this person approved SceneRoom'. This whole exchange is called <span class='term'>OAuth</span>.",
+    unity: "A claim ticket: useless until the right party cashes it in.",
+    from: "GitHub makes the code. It reaches our server because the browser opens the return address.",
+    set: {
+      gh: { code: "issued, works once" },
+      web: { "from GitHub": "a one-time code" },
+    },
     data: ["Return address", "/api/auth/callback/github?code=...&state=..."],
+  },
+  {
+    title: "The web app swaps the code for an access token",
+    on: ["web", "gh"],
+    send: ["web", "gh", "code + client secret"],
+    say: "Our server sends GitHub the code <strong>together with</strong> the app's ID and <span class='term'>client secret</span>. GitHub checks them and answers with an <span class='term'>access token</span>. The code passed through your browser, where it could be seen; without the secret, which never leaves our server, it is useless.",
+    unity:
+      "A game server proving its identity with its server API key before redeeming a player's ticket.",
+    from: "GITHUB_CLIENT_SECRET is an environment variable that only the web app's server has. The sign-in library makes this request for us.",
+    set: {
+      gh: { code: "used up" },
+      web: { "access token": "received from GitHub" },
+    },
+    code: ["authsetup", 4, 5, 6],
+    data: [
+      "Request and answer (shortened)",
+      "POST https://github.com/login/oauth/access_token\n  code, client_id, client_secret\n\nanswer: access_token",
+    ],
+  },
+  {
+    title: "The web app asks for your profile",
+    on: ["web", "gh"],
+    send: ["gh", "web", "name, email, picture"],
+    say: "Now the server asks GitHub 'who does this access token belong to?'. GitHub answers with your name, picture and email address.",
+    unity:
+      "Calling the platform's profile API with the session you were given.",
+    from: "The library calls api.github.com/user and api.github.com/user/emails, showing the access token.",
+    set: { web: { "from GitHub": "name and email of Ayla" } },
+    data: [
+      "Requests",
+      "GET https://api.github.com/user\nGET https://api.github.com/user/emails\n  authorization: Bearer <access token>",
+    ],
   },
   {
     title: "The server creates a session",

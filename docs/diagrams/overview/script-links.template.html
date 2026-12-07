@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SceneRoom: which script uses which</title>
+    <style>
+      :root {
+        --bg: #0f1115;
+        --card: #181b22;
+        --line: #323846;
+        --text: #e8eaf0;
+        --dim: #9aa3b5;
+        --hot: #4dabf7;
+        --calls: #ffd43b;
+        --shows: #69db7c;
+        --network: #ff6b6b;
+        --uses: #9aa3b5;
+        --creates: #da77f2;
+        --later: #ff922b;
+        --type: #5c677d;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 20px 16px 80px;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 26px;
+      }
+      h2 {
+        font-size: 18px;
+        margin: 30px 0 8px;
+      }
+      h3 {
+        margin: 0 0 4px;
+        font-size: 16px;
+      }
+      .dim {
+        color: var(--dim);
+      }
+      code,
+      pre {
+        font:
+          12.5px/1.55 ui-monospace,
+          monospace;
+      }
+      button,
+      input {
+        font: inherit;
+        color: var(--text);
+        background: #252b38;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 7px 12px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover,
+      button:focus-visible {
+        border-color: var(--hot);
+      }
+      button[aria-pressed="true"] {
+        background: var(--hot);
+        border-color: var(--hot);
+        color: #06121f;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        margin: 8px 0;
+      }
+      .search {
+        position: relative;
+        flex: 1 1 280px;
+      }
+      .search input {
+        width: 100%;
+      }
+      #results {
+        position: absolute;
+        z-index: 9;
+        left: 0;
+        right: 0;
+        top: 100%;
+        max-height: 320px;
+        overflow: auto;
+        background: #1f2430;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      #results button {
+        display: block;
+        width: 100%;
+        text-align: left;
+        border: 0;
+        border-radius: 0;
+        background: none;
+      }
+      .key {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-right: 14px;
+        font-size: 13px;
+      }
+      .key i {
+        width: 22px;
+        height: 3px;
+        display: inline-block;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px;
+      }
+      #graph {
+        position: relative;
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 0 90px;
+        align-items: start;
+      }
+      #graph .col {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        position: relative;
+        z-index: 1;
+        min-width: 0;
+      }
+      #graph h4 {
+        margin: 0 0 2px;
+        font-size: 13px;
+        color: var(--dim);
+      }
+      .node {
+        display: block;
+        width: 100%;
+        text-align: left;
+        background: #202531;
+        border: 1.5px solid var(--line);
+        border-radius: 10px;
+        padding: 7px 10px;
+      }
+      .node b {
+        display: block;
+        overflow-wrap: anywhere;
+      }
+      .node small {
+        color: var(--dim);
+        font-size: 12px;
+      }
+      .node.centre {
+        border: 3px solid var(--hot);
+        background: #1d2f45;
+        padding: 14px;
+        cursor: default;
+      }
+      #wires {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      #wires path {
+        fill: none;
+        stroke-width: 1.8;
+        opacity: 0.85;
+      }
+      .tag {
+        display: inline-block;
+        border-radius: 99px;
+        padding: 0 8px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #10131a;
+      }
+      .link {
+        margin-top: 10px;
+      }
+      .link > summary {
+        cursor: pointer;
+      }
+      .spot {
+        margin: 10px 0 0 8px;
+      }
+      .spot pre {
+        margin: 4px 0 0;
+        background: #11141a;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 10px;
+        overflow-x: auto;
+      }
+      .spot pre span {
+        display: block;
+        white-space: pre;
+      }
+      .spot pre em {
+        display: inline-block;
+        width: 40px;
+        color: var(--type);
+        font-style: normal;
+        user-select: none;
+      }
+      .spot pre span.first {
+        background: #2a3a52;
+      }
+      #tree ul {
+        list-style: none;
+        margin: 0;
+        padding-left: 20px;
+        border-left: 1px solid var(--line);
+      }
+      #tree > ul {
+        border: 0;
+        padding: 0;
+      }
+      #tree li {
+        margin: 3px 0;
+      }
+      #tree button {
+        padding: 1px 8px;
+        font-size: 13px;
+      }
+      #tree .open {
+        width: 28px;
+      }
+      #tree .at {
+        font-size: 12px;
+        color: var(--dim);
+      }
+      #areas {
+        width: 100%;
+        min-width: 900px;
+        display: block;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      #areas g.area {
+        cursor: pointer;
+      }
+      #areas rect {
+        fill: #202531;
+        stroke: var(--line);
+        stroke-width: 1.5;
+      }
+      #areas g.on rect {
+        stroke: var(--hot);
+        stroke-width: 3;
+      }
+      #areas text {
+        fill: var(--text);
+        font-size: 13px;
+        text-anchor: middle;
+      }
+      #areas text.n {
+        fill: var(--dim);
+        font-size: 11px;
+      }
+      #areas path {
+        fill: none;
+        stroke: var(--type);
+        opacity: 0.25;
+      }
+      #areas path.on {
+        stroke: var(--hot);
+        opacity: 0.95;
+      }
+      #areaList button {
+        font-size: 13px;
+        padding: 3px 9px;
+      }
+      @media (max-width: 800px) {
+        #graph {
+          grid-template-columns: 1fr;
+          gap: 18px;
+        }
+        #wires {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Which script uses which</h1>
+      <p class="dim" id="made"></p>
+      <p>
+        Pick a script. <strong>Left:</strong> who uses it.
+        <strong>Middle:</strong> the script. <strong>Right:</strong> what it
+        uses. Click any box to move there. Below the picture are the real lines
+        of code that make each link.
+      </p>
+      <div class="row" id="starts"></div>
+      <div class="row">
+        <button id="back">◀ Back</button>
+        <div class="search">
+          <input
+            id="find"
+            type="search"
+            placeholder="Search for a script, for example sceneStore"
+            aria-label="Search for a script"
+            autocomplete="off"
+          />
+          <div id="results" hidden></div>
+        </div>
+        <label
+          ><input type="checkbox" id="types" /> also show "type only"
+          links</label
+        >
+      </div>
+      <div id="keys"></div>
+      <div class="card">
+        <div id="graph">
+          <svg id="wires" aria-hidden="true"></svg>
+          <div class="col" id="left"></div>
+          <div class="col" id="middle"></div>
+          <div class="col" id="right"></div>
+        </div>
+      </div>
+
+      <h2 id="outTitle"></h2>
+      <div id="out"></div>
+      <h2 id="inTitle"></h2>
+      <div id="in"></div>
+
+      <h2>The chain, level by level</h2>
+      <p class="dim">
+        Starts at the selected script. Press + to open what a script uses. This
+        is how you follow one path deep.
+      </p>
+      <div class="card" id="tree"></div>
+
+      <h2>The whole project, by folder</h2>
+      <p class="dim">
+        Each box is a group of scripts. Click a box: blue arrows point to the
+        folders it uses ("lit" counts those links), and its scripts are listed
+        below.
+      </p>
+      <div class="card">
+        <div class="scroll">
+          <svg
+            id="areas"
+            viewBox="0 0 1180 520"
+            role="img"
+            aria-label="Links between the folders of the project"
+          ></svg>
+        </div>
+        <div class="row" id="areaList"></div>
+      </div>
+
+      <h2>What this page cannot show</h2>
+      <ul class="dim">
+        <li>
+          A link means one file names something from another file. It does not
+          say how often, or in what order, it runs.
+        </li>
+        <li>
+          Functions handed over as values are shown where the name is written,
+          not where it runs later. Example: startCollab.ts passes
+          <code>applyRemote</code> to the sync code, which calls it later.
+        </li>
+        <li>
+          Scripts that talk only through a shared store have no direct link:
+          follow both to the store.
+        </li>
+        <li>
+          Requests over the network are shown for "/api/..." addresses in the
+          code, plus a few rules for the collab server.
+        </li>
+        <li>Tests, settings files and outside libraries are left out.</li>
+      </ul>
+    </main>
+    <script>
+      const DATA = /*DATA*/ null;
+      const $ = (id) => document.getElementById(id);
+      const KINDS = {
+        calls: ["calls", "var(--calls)", "runs a function from it"],
+        shows: ["shows", "var(--shows)", "puts its component on screen"],
+        creates: ["creates", "var(--creates)", "makes a new object from it"],
+        network: [
+          "network",
+          "var(--network)",
+          "sends a request over the network",
+        ],
+        "loads later": [
+          "loads later",
+          "var(--later)",
+          "loads the file only when needed",
+        ],
+        uses: ["uses", "var(--uses)", "reads a value or passes it on"],
+        type: [
+          "type only",
+          "var(--type)",
+          "only describes shapes; nothing runs",
+        ],
+      };
+      const ORDER = Object.keys(KINDS);
+      const esc = (t) =>
+        String(t)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/"/g, "&quot;");
+      const name = (i) => {
+        const parts = DATA.scripts[i].path.split("/");
+        const file = parts.pop();
+        return /^(page|route|layout|index|main)\./.test(file)
+          ? parts.slice(file.startsWith("route") ? -2 : -1).join("/") +
+              "/" +
+              file
+          : file;
+      };
+      const out = DATA.scripts.map(() => []),
+        into = DATA.scripts.map(() => []);
+      for (const e of DATA.edges) {
+        out[e.from].push(e);
+        into[e.to].push(e);
+      }
+
+      const sitesOf = (e) =>
+        e.sites.filter((s) => $("types").checked || s.kind !== "type");
+      const mainKind = (e) =>
+        ORDER.find((k) => sitesOf(e).some((s) => s.kind === k));
+      const shown = (list, other) =>
+        list
+          .filter((e) => sitesOf(e).length)
+          .sort(
+            (a, b) =>
+              ORDER.indexOf(mainKind(a)) - ORDER.indexOf(mainKind(b)) ||
+              name(a[other]).localeCompare(name(b[other])),
+          );
+      const tag = (kind) =>
+        `<span class="tag" style="background:${KINDS[kind][1]}">${KINDS[kind][0]}</span>`;
+
+      let current = 0;
+      const history = [];
+      function go(index, remember = true) {
+        if (remember && index !== current) history.push(current);
+        current = index;
+        location.hash = encodeURIComponent(DATA.scripts[index].path);
+        draw();
+      }
+
+      function node(index, centre) {
+        const s = DATA.scripts[index];
+        const el = document.createElement(centre ? "div" : "button");
+        el.className = "node" + (centre ? " centre" : "");
+        el.innerHTML =
+          `<b>${esc(name(index))}</b><small>${esc(s.area)} · ${s.lines} lines</small>` +
+          (centre
+            ? `<p>${esc(s.about || "No description comment in this file.")}</p>${s.started ? `<p><strong>Started by:</strong> ${esc(s.started)}</p>` : ""}<small>${esc(s.path)}</small>`
+            : "");
+        if (!centre)
+          el.onclick = () => {
+            go(index);
+            $("graph").scrollIntoView({ block: "start" });
+          };
+        return el;
+      }
+
+      function wires(links) {
+        const box = $("graph").getBoundingClientRect(),
+          svg = $("wires");
+        const centre = $("middle")
+          .querySelector(".node")
+          .getBoundingClientRect();
+        svg.innerHTML =
+          `<defs>${ORDER.map((k, i) => `<marker id="m${i}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:${KINDS[k][1]};stroke:none"/></marker>`).join("")}</defs>` +
+          links
+            .map(({ el, edge, left }, n) => {
+              const r = el.getBoundingClientRect(),
+                kind = mainKind(edge);
+              const side = left
+                ? links.filter((l) => l.left)
+                : links.filter((l) => !l.left);
+              const spread =
+                centre.top +
+                (centre.height * (side.indexOf(links[n]) + 1)) /
+                  (side.length + 1) -
+                box.top;
+              const y = r.top + Math.min(r.height / 2, 26) - box.top;
+              const [x1, y1, x2, y2] = left
+                ? [r.right - box.left, y, centre.left - box.left, spread]
+                : [centre.right - box.left, spread, r.left - box.left, y];
+              const mid = (x1 + x2) / 2;
+              return `<path d="M${x1} ${y1}C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}" style="stroke:${KINDS[kind][1]}" marker-end="url(#m${ORDER.indexOf(kind)})"/>`;
+            })
+            .join("");
+      }
+
+      function linkList(target, list, other) {
+        $(target).innerHTML = "";
+        list.forEach((edge, n) => {
+          const box = document.createElement("details");
+          box.className = "card link";
+          box.open = n < 6;
+          const sites = sitesOf(edge);
+          const kinds = ORDER.filter((k) => sites.some((s) => s.kind === k));
+          box.innerHTML =
+            `<summary><strong>${esc(name(edge.from))}</strong> → <strong>${esc(name(edge.to))}</strong> ${kinds.map(tag).join(" ")}</summary>` +
+            sites
+              .map(
+                (
+                  s,
+                ) => `<div class="spot"><div>${tag(s.kind)} <code>${esc(s.name)}</code> <span class="dim">in ${esc(name(edge.from))}, line ${s.line}${s.inside ? `, inside ${esc(s.inside)}` : ""}. ${esc(s.note || "")}</span></div>
+              <pre>${s.code.map((l, i) => `<span class="${i ? "" : "first"}"><em>${s.line + i}</em>${esc(l)}</span>`).join("")}${s.more ? "<span><em></em>…</span>" : ""}</pre></div>`,
+              )
+              .join("");
+          const jump = document.createElement("button");
+          jump.textContent = `Go to ${name(edge[other])}`;
+          jump.className = "spot";
+          jump.onclick = () => {
+            go(edge[other]);
+            $("graph").scrollIntoView({ block: "start" });
+          };
+          box.append(jump);
+          $(target).append(box);
+        });
+        if (!list.length) $(target).innerHTML = `<p class="dim">None.</p>`;
+      }
+
+      function branch(index, seen) {
+        const ul = document.createElement("ul");
+        for (const edge of shown(out[index], "to")) {
+          const li = document.createElement("li"),
+            first = sitesOf(edge)[0];
+          const loop = seen.has(edge.to);
+          const more = shown(out[edge.to], "to").length > 0 && !loop;
+          li.innerHTML = `<button class="open" ${more ? "" : "disabled"} aria-label="Open what ${esc(name(edge.to))} uses">${more ? "+" : "·"}</button> ${tag(mainKind(edge))} <button class="to">${esc(name(edge.to))}</button> <span class="at">line ${first.line}: <code>${esc(first.code[0].trim().slice(0, 80))}</code>${loop ? " (already above)" : ""}</span>`;
+          li.querySelector(".to").onclick = () => {
+            go(edge.to);
+            $("graph").scrollIntoView({ block: "start" });
+          };
+          li.querySelector(".open").onclick = (event) => {
+            const open = li.querySelector(":scope > ul");
+            if (open) open.remove();
+            else li.append(branch(edge.to, new Set([...seen, edge.to])));
+            event.target.textContent = open ? "+" : "−";
+          };
+          ul.append(li);
+        }
+        return ul;
+      }
+
+      function draw() {
+        const incoming = shown(into[current], "from"),
+          outgoing = shown(out[current], "to");
+        const links = [];
+        for (const [id, list, other, title] of [
+          ["left", incoming, "from", `Used by (${incoming.length})`],
+          ["right", outgoing, "to", `Uses (${outgoing.length})`],
+        ]) {
+          $(id).innerHTML = `<h4>${title}</h4>`;
+          for (const edge of list) {
+            const el = node(edge[other]);
+            $(id).append(el);
+            links.push({ el, edge, left: id === "left" });
+          }
+          if (!list.length)
+            $(id).insertAdjacentHTML(
+              "beforeend",
+              `<p class="dim">${id === "left" && DATA.scripts[current].started ? esc(DATA.scripts[current].started) : "None."}</p>`,
+            );
+        }
+        $("middle").innerHTML = "<h4>Selected script</h4>";
+        $("middle").append(node(current, true));
+        /* keep the selected script near the top, with room for the lines */
+        $("middle").querySelector(".node").style.minHeight =
+          Math.min(420, Math.max(incoming.length, outgoing.length) * 40) + "px";
+        wires(links);
+        draw.links = links;
+        $("outTitle").textContent =
+          `The lines where ${name(current)} uses others (${outgoing.length})`;
+        $("inTitle").textContent =
+          `The lines where others use ${name(current)} (${incoming.length})`;
+        linkList("out", outgoing, "to");
+        linkList("in", incoming, "from");
+        $("tree").innerHTML = `<strong>${esc(name(current))}</strong>`;
+        $("tree").append(branch(current, new Set([current])));
+        $("back").disabled = !history.length;
+      }
+
+      /* the folder map */
+      const PLACE = {
+        Pages: [20, 40],
+        "Home screen": [20, 160],
+        "Editor screen": [20, 300],
+        "Mesh tools": [250, 440],
+        Stores: [250, 300],
+        "Saving and files": [250, 160],
+        Collaboration: [480, 230],
+        "Shared scene logic": [480, 440],
+        "Other web files": [250, 40],
+        "API routes": [720, 40],
+        "Web server logic": [720, 160],
+        Database: [950, 100],
+        Tokens: [950, 260],
+        "Collab server": [720, 360],
+        Other: [950, 440],
+      };
+      let chosenArea = null;
+      function areas() {
+        const count = {},
+          between = new Map();
+        for (const s of DATA.scripts) count[s.area] = (count[s.area] || 0) + 1;
+        for (const e of DATA.edges) {
+          const a = DATA.scripts[e.from].area,
+            b = DATA.scripts[e.to].area;
+          if (a !== b && sitesOf(e).length)
+            between.set(a + "|" + b, (between.get(a + "|" + b) || 0) + 1);
+        }
+        const centre = (a) => [PLACE[a][0] + 95, PLACE[a][1] + 28];
+        let svg =
+          '<defs><marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--hot);stroke:none;opacity:1"/></marker></defs>';
+        for (const [key, n] of between) {
+          const [a, b] = key.split("|"),
+            [x1, y1] = centre(a),
+            [x2, y2] = centre(b),
+            on = a === chosenArea;
+          const cx = (x1 + x2) / 2 + (y1 < y2 ? 40 : -40),
+            cy = (y1 + y2) / 2;
+          /* stop at the edge of the target box, so the arrowhead can be seen */
+          const cut = Math.min(
+            0.9,
+            Math.min(
+              100 / Math.max(1, Math.abs(x2 - cx)),
+              33 / Math.max(1, Math.abs(y2 - cy)),
+            ),
+          );
+          const ex = x2 + (cx - x2) * cut,
+            ey = y2 + (cy - y2) * cut;
+          svg += `<path class="${on ? "on" : ""}" ${on ? 'marker-end="url(#am)"' : ""} stroke-width="${1 + Math.log2(n)}" d="M${x1} ${y1}Q${cx} ${cy} ${ex} ${ey}"><title>${a} uses ${b}: ${n} links</title></path>`;
+        }
+        for (const [a, [x, y]] of Object.entries(PLACE)) {
+          if (!count[a]) continue;
+          const sent = between.get(chosenArea + "|" + a);
+          svg += `<g class="area ${a === chosenArea || sent ? "on" : ""}" data-area="${a}" tabindex="0" role="button"><rect x="${x}" y="${y}" width="190" height="56" rx="10"/><text x="${x + 95}" y="${y + 23}">${a}</text><text class="n" x="${x + 95}" y="${y + 42}">${count[a]} scripts${sent ? ` · ${sent} lit` : ""}</text></g>`;
+        }
+        $("areas").innerHTML = svg;
+        $("areas")
+          .querySelectorAll("g")
+          .forEach((g) => {
+            g.onclick = () => {
+              chosenArea = g.dataset.area;
+              areas();
+            };
+            g.onkeydown = (event) => event.key === "Enter" && g.onclick();
+          });
+        $("areaList").innerHTML = chosenArea
+          ? `<strong>${chosenArea}:</strong> `
+          : "";
+        DATA.scripts.forEach((s, i) => {
+          if (s.area !== chosenArea) return;
+          const b = document.createElement("button");
+          b.textContent = name(i);
+          b.onclick = () => {
+            go(i);
+            $("graph").scrollIntoView({ block: "start" });
+          };
+          $("areaList").append(b);
+        });
+      }
+
+      const find = (suffix) =>
+        DATA.scripts.findIndex((s) => s.path.endsWith(suffix));
+      const STARTS = [
+        ["Open the home page", "src/app/page.tsx"],
+        ["Open a project", "app/p/[projectId]/page.tsx"],
+        ["The editor screen", "viewport/EditorShell.tsx"],
+        ["Moving an object", "viewport/SelectionGizmo.tsx"],
+        ["Going online", "collab/startCollab.ts"],
+        ["Asking for a token", "collab/tokenSource.ts"],
+        ["Collab server start", "collab-server/src/main.ts"],
+      ];
+      $("starts").innerHTML = '<span class="dim">Good places to start:</span>';
+      for (const [label, suffix] of STARTS) {
+        const index = find(suffix);
+        if (index < 0) continue;
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.onclick = () => go(index);
+        $("starts").append(b);
+      }
+      $("keys").innerHTML = ORDER.map(
+        (k) =>
+          `<span class="key"><i style="background:${KINDS[k][1]}"></i><strong>${KINDS[k][0]}</strong>&nbsp;<span class="dim">${KINDS[k][2]}</span></span>`,
+      ).join("");
+      $("made").textContent =
+        `${DATA.scripts.length} scripts. Read from the code on ${DATA.made}, branch ${DATA.branch}, commit ${DATA.commit}${DATA.dirty ? ", with uncommitted code changes" : ""}. To refresh: node docs/diagrams/overview/script-links.generate.mjs`;
+      $("find").oninput = () => {
+        const wanted = $("find").value.trim().toLowerCase();
+        const hits = wanted
+          ? DATA.scripts
+              .map((s, i) => i)
+              .filter((i) =>
+                DATA.scripts[i].path.toLowerCase().includes(wanted),
+              )
+              .sort(
+                (a, b) =>
+                  name(b).toLowerCase().startsWith(wanted) -
+                  name(a).toLowerCase().startsWith(wanted),
+              )
+              .slice(0, 30)
+          : [];
+        $("results").hidden = !wanted;
+        $("results").innerHTML = hits.length
+          ? ""
+          : '<p class="dim">&nbsp;No script found.</p>';
+        for (const i of hits) {
+          const b = document.createElement("button");
+          b.innerHTML = `<strong>${esc(name(i))}</strong> <span class="dim">${esc(DATA.scripts[i].path)}</span>`;
+          b.onclick = () => {
+            $("results").hidden = true;
+            $("find").value = "";
+            go(i);
+          };
+          $("results").append(b);
+        }
+      };
+      $("find").onkeydown = (event) => {
+        if (event.key === "Enter")
+          $("results").querySelector("button")?.click();
+        if (event.key === "Escape") $("results").hidden = true;
+      };
+      $("back").onclick = () => history.length && go(history.pop(), false);
+      $("types").onchange = () => {
+        draw();
+        areas();
+      };
+      addEventListener("resize", () => wires(draw.links));
+      const fromHash = () =>
+        DATA.scripts.findIndex(
+          (s) => s.path === decodeURIComponent(location.hash.slice(1)),
+        );
+      addEventListener("hashchange", () => {
+        const i = fromHash();
+        if (i >= 0 && i !== current) go(i);
+      });
+      current = Math.max(
+        0,
+        fromHash() >= 0 ? fromHash() : find("app/p/[projectId]/page.tsx"),
+      );
+      draw();
+      areas();
+    </script>
+  </body>
+</html>
