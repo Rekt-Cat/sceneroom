@@ -89,7 +89,7 @@ jobs:
   # is its own job and the quick checks report first.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     # A throwaway Postgres for the account and login tests (the same settings as in the verify job and docker-compose.yml)
     services:
       postgres:

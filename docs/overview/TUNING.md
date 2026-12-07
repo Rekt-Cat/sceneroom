@@ -829,5 +829,5 @@ value and what it does.
 
 | Setting                | Where                                  | Our value          | What it does                                                                   |
 | ---------------------- | -------------------------------------- | ------------------ | ------------------------------------------------------------------------------ |
-| `timeout-minutes`      | `.github/workflows/ci.yml` (`e2e` job) | 30                 | The browser job is stopped after this long.                                    |
+| `timeout-minutes`      | `.github/workflows/ci.yml` (`e2e` job) | 40                 | The browser job is stopped after this long.                                    |
 | `E2E_REQUIRE_ACCOUNTS` | `.github/workflows/ci.yml`             | `1` in the CI step | Account tests fail instead of skipping when accounts are off. Not set locally. |

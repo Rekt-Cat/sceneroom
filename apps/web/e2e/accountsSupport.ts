@@ -71,3 +71,10 @@ export async function signedOut(browser: Browser): Promise<Page> {
 export const summary = (page: Page) =>
   page.evaluate(() => window.__sceneroom!.sceneSummary());
 export const status = (page: Page) => page.getByTestId("collab-status");
+
+/**
+ * Waits for the online badge to say `text`. Longer than the usual 15 seconds: a freshly opened page has to load the editor
+ * first, and CI draws every open 3D view without a graphics card, so with three windows open this can take much longer.
+ */
+export const expectStatus = (page: Page, text: string) =>
+  expect(status(page)).toHaveText(text, { timeout: 45_000 });

@@ -2,7 +2,7 @@
 
 Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then read that part of the file only.
 
-## docs/README.md (13 lines)
+## docs/README.md (14 lines)
 
 - 1: Docs
 
@@ -59,7 +59,7 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 127: 7. Things that can go wrong, stated now
   - 143: 8. Regions (the owner's users are in India)
 
-## docs/backend/LOGIN-PAGE.md (92 lines)
+## docs/backend/LOGIN-PAGE.md (94 lines)
 
 - 1: The login page (front door before the home screen)
   - 6: 1. What a visitor sees
@@ -181,11 +181,11 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 82: Decisions for the owner before building
   - 90: Out of scope for now
 
-## docs/lessons/README.md (13 lines)
+## docs/lessons/README.md (14 lines)
 
 - 1: Lessons
 
-## docs/overview/DECISIONS.md (1282 lines)
+## docs/overview/DECISIONS.md (1291 lines)
 
 - 1: Decisions
   - 5: 2026-11-11: Node 24 LTS, not Node 23
@@ -316,6 +316,7 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 1254: 2026-11-30: Claude Code subagents for planning, review and tests
   - 1263: 2026-12-02: A login page before the home screen
   - 1274: 2026-12-02: Secret scan, Git rules and CI hardening (branch `chore/harden-secrets-and-ci`)
+  - 1284: 2026-12-03: Account and login browser tests in GitHub CI
 
 ## docs/overview/LEARNING-ROADMAP.md (435 lines)
 
@@ -365,37 +366,37 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 429: Stage 8: tests, builds, CI, deployment
   - 433: Stage 9: mock interview
 
-## docs/overview/PLAN.md (279 lines)
+## docs/overview/PLAN.md (280 lines)
 
 - 1: Plan
   - 3: Current status
-  - 31: Goal
-  - 36: Product principles: easy by default, deep on demand
-  - 45: Product structure: projects, scenes and components
-  - 55: Stack
-  - 61: Phases
-    - 63: Phase 0: Foundation
-    - 75: Phase 1: 3D viewport
-    - 83: Phase 2: Scene model and editing tools
-    - 91: Phase 3: Editor panels and undo/redo
-    - 102: Phase 4: Lights, materials, environment
-    - 111: Phase 5: Import/export and local save
-    - 122: Phase 5b: Projects and scenes (local first; next, before the edit tools continue)
-    - 132: Phase 5c: Project home (the screen before a project opens)
-    - 169: Phase 6: Docker, database, project backend
-    - 175: Phase 7: Real-time collaboration
-    - 184: Phase 8: Accounts, sharing, uploads
-    - 189: Phase 9: Testing, CI/CD, deployment
-    - 197: Phase 10: Polish and extras
-    - 201: Phase 11: Deformers (can move earlier, right after Phase 5)
-    - 209: Phase 12: Environment-building tools
-    - 217: Phase 13: Edit mode (modelling)
-    - 234: Phase 14: Sculpting
-    - 238: Phase 15: Characters and creatures
-    - 243: Phase 16: Usability and professional workflow (runs alongside every phase)
-  - 272: Milestones
+  - 32: Goal
+  - 37: Product principles: easy by default, deep on demand
+  - 46: Product structure: projects, scenes and components
+  - 56: Stack
+  - 62: Phases
+    - 64: Phase 0: Foundation
+    - 76: Phase 1: 3D viewport
+    - 84: Phase 2: Scene model and editing tools
+    - 92: Phase 3: Editor panels and undo/redo
+    - 103: Phase 4: Lights, materials, environment
+    - 112: Phase 5: Import/export and local save
+    - 123: Phase 5b: Projects and scenes (local first; next, before the edit tools continue)
+    - 133: Phase 5c: Project home (the screen before a project opens)
+    - 170: Phase 6: Docker, database, project backend
+    - 176: Phase 7: Real-time collaboration
+    - 185: Phase 8: Accounts, sharing, uploads
+    - 190: Phase 9: Testing, CI/CD, deployment
+    - 198: Phase 10: Polish and extras
+    - 202: Phase 11: Deformers (can move earlier, right after Phase 5)
+    - 210: Phase 12: Environment-building tools
+    - 218: Phase 13: Edit mode (modelling)
+    - 235: Phase 14: Sculpting
+    - 239: Phase 15: Characters and creatures
+    - 244: Phase 16: Usability and professional workflow (runs alongside every phase)
+  - 273: Milestones
 
-## docs/overview/TUNING.md (826 lines)
+## docs/overview/TUNING.md (833 lines)
 
 - 1: Things you can tune yourself
   - 6: How to try a change
@@ -473,6 +474,7 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 803: Other people's changes on screen
   - 809: Claude Code subagents
   - 817: The login page (2026-12-02)
+  - 828: Browser tests in GitHub CI (2026-12-03)
 
 ## docs/overview/WHAT-WE-USED.md (285 lines)
 

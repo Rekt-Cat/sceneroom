@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 import { addShape, newProject } from "./helpers";
 import { ensureUser, memberRoleOf, setMemberRole } from "./accountsDb";
 import {
+  expectStatus,
   signedIn,
-  status,
   summary,
   setUpAccountTests,
 } from "./accountsSupport";
@@ -15,6 +15,8 @@ setUpAccountTests();
 test("an owner puts a project online; members get tokens that match their role; a stranger and a removed member are refused", async ({
   browser,
 }) => {
+  // Three windows, one after another, each waiting for a connection; CI draws without a graphics card (see expectStatus)
+  test.setTimeout(240_000);
   const alice = await signedIn(browser, "e2e-alice");
   await newProject(alice);
   const projectId = /\/p\/([^/?#]+)/.exec(alice.url())![1]!;
@@ -27,7 +29,7 @@ test("an owner puts a project online; members get tokens that match their role; 
   await alice
     .getByRole("button", { name: "Put online with my account" })
     .click();
-  await expect(status(alice)).toHaveText("Online");
+  await expectStatus(alice, "Online");
   expect(await memberRoleOf(projectId, "e2e-alice")).toBe("owner");
   await alice.keyboard.press("Escape");
   await addShape(alice, "Sphere");
@@ -38,7 +40,7 @@ test("an owner puts a project online; members get tokens that match their role; 
   const bob = await signedIn(browser, "e2e-bob");
   const address = `/p/${projectId}?online=account&scene=${sceneId}`;
   await bob.goto(address);
-  await expect(status(bob)).toHaveText("Online, view only");
+  await expectStatus(bob, "Online, view only");
   await expect
     .poll(async () => Object.keys(await summary(bob)).sort())
     .toEqual(Object.keys(await summary(alice)).sort());
@@ -50,7 +52,7 @@ test("an owner puts a project online; members get tokens that match their role; 
   // The owner makes Bob an editor; at his next connect he gets an editor token and his changes reach Alice
   await setMemberRole(projectId, "e2e-bob", "editor");
   await bob.reload();
-  await expect(status(bob)).toHaveText("Online");
+  await expectStatus(bob, "Online");
   await addShape(bob, "Cylinder");
   await expect
     .poll(async () => Object.keys(await summary(alice)))
@@ -60,7 +62,7 @@ test("an owner puts a project online; members get tokens that match their role; 
   await ensureUser("e2e-carol");
   const carol = await signedIn(browser, "e2e-carol");
   await carol.goto(address);
-  await expect(status(carol)).toHaveText("Link not accepted");
+  await expectStatus(carol, "Link not accepted");
   expect(Object.keys(await summary(carol))).not.toContain("Sphere");
 
   // Bob is removed by the owner: he is cut off at once, without reloading, and a reload does not bring him back
@@ -68,7 +70,7 @@ test("an owner puts a project online; members get tokens that match their role; 
     `/api/projects/${projectId}/members/e2e-bob`,
   );
   expect(removed.status()).toBe(200);
-  await expect(status(bob)).toHaveText("Link not accepted");
+  await expectStatus(bob, "Link not accepted");
   await bob.reload();
-  await expect(status(bob)).toHaveText("Link not accepted");
+  await expectStatus(bob, "Link not accepted");
 });
