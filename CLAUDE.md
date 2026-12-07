@@ -67,6 +67,9 @@ development with this project, so correctness, clear structure and documentation
 Read by hooks, CI and helpers. Keep one `key: value` per line.
 
 - default-branch: main
+- types: pnpm check-types
+- lint: pnpm lint
+- test: pnpm test
 - commit-scopes: editor, scene, collab, files, accounts, db, tokens, e2e, ci, deps, kit
 - commit-format-from: 6ec21e9d90e8d78c3f4c9709c0832795b9430f3f (the commit format below is checked for commits after this one)
 
