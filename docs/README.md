@@ -1,6 +1,6 @@
 # Docs
 
-Sorted by topic, in the same four folders as `diagrams/`.
+Sorted by topic, in the same four folders as `diagrams/`. `INDEX.md` lists every document with its headings and line numbers, so you can read one section of a long file; rebuild it with `node scripts/docs-index.mjs` after editing documents.
 
 | Folder      | Files                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
