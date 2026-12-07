@@ -2,6 +2,7 @@
 
 ## Current status
 
+- **2026-12-03:** the login page is merged (#38) and live. On `chore/e2e-accounts`: the GitHub browser job also runs the account and login tests. **Next:** push, open the pull request and check that job; then the by-hand login checks on the live site.
 - **2026-12-02:** login page before the home screen built (provider-neutral; skippable; `docs/backend/LOGIN-PAGE.md`), three commits on `feature/collab-design`. **Next:** push, check by hand (private window, GitHub sign-in, Cancel, sign-out), then gate tests in GitHub CI (separate commit).
 - **2026-11-26:** fixed objects vanishing on other screens while a changed mesh or picture downloads, and other people's moves now glide (`docs/diagrams/backend/remote-changes.svg`, DECISIONS.md). **Next:** push and merge to `main`, then check with two people on the live site.
 - **Phase:** the local-first editor is built far beyond the original MVP. Phases 0 to 5c are done (viewport, scene model, panels, lights and materials, import and export, projects with scenes and prefabs, a home screen with many projects), Phase 11 (modifiers) is done, and Phase 13 (edit mode) is built up to UV unwrapping. **Order (owner's choice, 2026-11-14):** the 3D editing tools come BEFORE the database and multiplayer (Phases 6 to 10); sculpting (Phase 14) follows the editor features.

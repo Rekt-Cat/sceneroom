@@ -89,4 +89,6 @@ Vitest: `gate`, `returnPath`, `providers`, `loginMessages`, `loginPageEnv`, `acc
 unconfigured provider, linking policy). Playwright: `e2e/login.spec.ts` (gate, Continue, online link, safe addresses),
 `e2e/loginAccounts.spec.ts` (signed in, 401 with only the guest cookie), `e2e/signin.spec.ts`. The default browser state
 carries the guest cookie (`playwright.config.ts`); a test for a first-time visitor passes an empty `storageState`.
-Gate tests in GitHub CI (Postgres and fake GitHub settings in the browser job) are a later, separate step.
+In GitHub CI the browser job runs the login tests with accounts off, then every test with accounts on (a throwaway
+Postgres, made-up GitHub settings, a new secret per run). `E2E_REQUIRE_ACCOUNTS=1` makes account tests fail there instead
+of skipping.
