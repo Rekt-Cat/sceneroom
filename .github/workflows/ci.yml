@@ -89,7 +89,22 @@ jobs:
   # is its own job and the quick checks report first.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
+    # A throwaway Postgres for the account and login tests (the same settings as in the verify job and docker-compose.yml)
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: sceneroom
+          POSTGRES_PASSWORD: sceneroom
+          POSTGRES_DB: sceneroom
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sceneroom -d sceneroom"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -106,8 +121,23 @@ jobs:
       # Playwright's own Chromium, with the system libraries it needs (nothing is kept between runs)
       - run: pnpm --filter @sceneroom/web exec playwright install --with-deps chromium
 
-      # Starts the dev server itself (see playwright.config.ts) and runs the tests against it
-      - run: pnpm test:e2e
+      # Without any accounts settings, as on a fresh clone: no login page, and sign-in says it is not set up
+      - name: Login tests with accounts off
+        run: pnpm --filter @sceneroom/web exec playwright test login signin
+
+      - run: pnpm --filter @sceneroom/db migrate:deploy
+
+      # Starts the dev server itself (see playwright.config.ts) and runs every test against it, with accounts on. The
+      # settings are made up: tests sign in with a test header and never reach the real GitHub. The secret is new each run.
+      - name: All browser tests with accounts on
+        env:
+          DATABASE_URL: postgresql://sceneroom:sceneroom@127.0.0.1:5432/sceneroom
+          BETTER_AUTH_URL: http://localhost:3000
+          GITHUB_CLIENT_ID: CHANGE_ME
+          GITHUB_CLIENT_SECRET: CHANGE_ME
+          # Fail, instead of skipping, if the account tests find accounts switched off
+          E2E_REQUIRE_ACCOUNTS: "1"
+        run: BETTER_AUTH_SECRET="$(openssl rand -hex 32)" pnpm test:e2e
 
       # What the tests saw, when one fails: the report and the screenshots
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

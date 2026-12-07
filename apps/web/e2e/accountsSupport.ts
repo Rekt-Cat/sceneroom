@@ -1,4 +1,5 @@
 import {
+  expect,
   test,
   type APIRequestContext,
   type Browser,
@@ -29,8 +30,13 @@ const opened: BrowserContext[] = [];
 /** Call once at the top of a spec file: skips when accounts are off, cleans before and after, closes the browsers. */
 export function setUpAccountTests(): void {
   test.beforeEach(async ({ request }) => {
+    const available = await accountsAvailable(request);
+    // CI sets E2E_REQUIRE_ACCOUNTS: there a broken setup must fail the run, not quietly skip these tests
+    if (process.env.E2E_REQUIRE_ACCOUNTS === "1") {
+      expect(available, "accounts must be on for this run").toBe(true);
+    }
     test.skip(
-      !(await accountsAvailable(request)),
+      !available,
       "accounts are not set up for this dev server (start it with the tests; apps/web/.env.local needs the accounts settings)",
     );
     await cleanAccounts();
@@ -65,3 +71,10 @@ export async function signedOut(browser: Browser): Promise<Page> {
 export const summary = (page: Page) =>
   page.evaluate(() => window.__sceneroom!.sceneSummary());
 export const status = (page: Page) => page.getByTestId("collab-status");
+
+/**
+ * Waits for the online badge to say `text`. Longer than the usual 15 seconds: a freshly opened page has to load the editor
+ * first, and CI draws every open 3D view without a graphics card, so with three windows open this can take much longer.
+ */
+export const expectStatus = (page: Page, text: string) =>
+  expect(status(page)).toHaveText(text, { timeout: 45_000 });

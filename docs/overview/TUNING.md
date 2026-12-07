@@ -824,3 +824,10 @@ value and what it does.
 | `trustedProviders`       | `apps/web/src/server/auth.ts`                                          | empty                                | Providers whose emails are trusted without checking, for linking a second sign-in method. Keep empty unless the provider verifies emails. |
 | Sign-in session length   | Better Auth default (not set by us)                                    | 7 days, renewed daily                | How long a sign-in lasts. Better Auth's library default, read in its docs; change with `session.expiresIn` in `auth.ts`.                  |
 | `MAX_LENGTH`             | `apps/web/src/auth/returnPath.ts`                                      | 512 characters                       | The longest return address accepted after sign-in; longer ones go to the home screen.                                                     |
+
+## Browser tests in GitHub CI (2026-12-03)
+
+| Setting                | Where                                  | Our value          | What it does                                                                   |
+| ---------------------- | -------------------------------------- | ------------------ | ------------------------------------------------------------------------------ |
+| `timeout-minutes`      | `.github/workflows/ci.yml` (`e2e` job) | 40                 | The browser job is stopped after this long.                                    |
+| `E2E_REQUIRE_ACCOUNTS` | `.github/workflows/ci.yml`             | `1` in the CI step | Account tests fail instead of skipping when accounts are off. Not set locally. |

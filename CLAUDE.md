@@ -8,7 +8,8 @@ development with this project, so correctness, clear structure and documentation
 1. `docs/overview/PLAN.md` ("Current status" block at the top = where we are and the next action)
 2. `docs/overview/DECISIONS.md` (why things are the way they are)
 3. `docs/overview/WHAT-WE-USED.md` (running list of tools and libraries) and `docs/overview/WHY-THESE-TOOLS.md` (why each tool and not its alternatives)
-4. Working on the online part: `docs/backend/COLLABORATION.md` (design and build steps M1 to M9) and `docs/backend/ACCOUNTS.md` (accounts, members, Postgres). For how the parts connect and which script runs when: `docs/diagrams/overview/whole-app.html` and `docs/diagrams/overview/script-flow.html`
+4. Long documents: `docs/INDEX.md` lists every heading with its line number; read the section you need, not the whole file (rebuild it with `node scripts/docs-index.mjs` after editing docs)
+5. Working on the online part: `docs/backend/COLLABORATION.md` (design and build steps M1 to M9) and `docs/backend/ACCOUNTS.md` (accounts, members, Postgres). For how the parts connect and which script runs when: `docs/diagrams/overview/whole-app.html` and `docs/diagrams/overview/script-flow.html`
 
 ## Repo layout
 

@@ -279,3 +279,7 @@ Why these and not the alternatives: `WHY-THESE-TOOLS.md`. Playwright is already 
 - **Husky hooks** `commit-msg` and `pre-commit` added; `env.sh` shared by the hooks so GitHub Desktop finds Node.
 - **GitHub Actions:** jobs `secrets`, `dependency-review` (`actions/dependency-review-action` 5.0.1), `pr-checks`, `ci-required`; actions pinned to full commits. **Dependabot** (`.github/dependabot.yml`) for the actions and npm packages.
 - **Claude settings:** deny and ask rules in `.claude/settings.json`.
+
+## Docs index (2026-12-07)
+
+- **`scripts/docs-index.mjs`** (from the CatKit kit): a Node script with no dependencies that writes `docs/INDEX.md`, every document with its headings and line numbers, so one section of a long file can be read instead of the whole file. `--check` fails when the index is out of date. Unity comparison: a table of contents for a big manual. Not in CI; rebuild it by hand after editing documents.

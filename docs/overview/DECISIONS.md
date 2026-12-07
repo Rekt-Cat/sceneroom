@@ -1280,3 +1280,12 @@ Also learned: a test that clicks a button before the last change was stored race
 - **CI:** new jobs `secrets`, `dependency-review` (pull requests) and `pr-checks` (pull requests), and one job `ci-required` that depends on all of them, so the branch rule on `main` needs only that one name. Every action is pinned to a full commit (checkout 7.0.1, setup-node 7.2.0, upload-artifact 4.6.2, dependency-review 5.0.1) and `persist-credentials` is off. `.github/dependabot.yml` updates the pins and npm packages weekly.
 - **Claude:** `.claude/settings.json` denies reading `.env` files, keys and `~/.ssh`, and denies `git push`, `git reset --hard`, `git clean`, `git branch -D` and `sudo`; `git commit`, `git merge` and `rm -rf` ask first.
 - **Not done yet (by the owner, in GitHub):** push protection and Dependabot alerts on, the ruleset on `main` with `ci-required` (switch on after the first green CI run), noreply commit email, spending caps. Not verified: that GitHub Desktop runs the `pre-push` hook (only commit hooks are documented) and the first run of the new jobs on GitHub.
+
+## 2026-12-03: Account and login browser tests in GitHub CI
+
+- **Gap:** the browser job had no database, so every account and login-gate test skipped there and the check stayed green.
+- **Chosen:** the job gets a throwaway Postgres (as `verify` has) and made-up settings; the sign-in secret is generated in each run, so nothing is added to the repository's secrets and the real GitHub is never reached. The login tests run once with accounts off (the fresh-clone case), then the whole suite with accounts on.
+- **No silent skip:** with `E2E_REQUIRE_ACCOUNTS=1` an account test fails when accounts are off.
+- **Test collab server:** `playwright.config.ts` gives it an empty `DATABASE_URL`, so it stays on in-memory SQLite.
+- **Cost:** the job gets longer (limit raised from 25 to 30 minutes, then to 40 after the first run took about 22 minutes for the tests alone); Actions is free for public repositories.
+- **First run (2026-12-07):** two tests failed only on GitHub's slow machine. The account test waited the usual 15 seconds for a window to connect; it now waits up to 45 seconds and the test may take 4 minutes (`expectStatus` in `accountsSupport.ts`). The "stays on screen while downloading" test failed on one dark frame; it now fails only when more than 15% of the frames are dark (the original bug was most of them). Neither was reproduced locally, so the cause (a slow machine) is a likely reading, not a proved one.
