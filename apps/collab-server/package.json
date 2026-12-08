@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@hocuspocus/provider": "4.9.0",
-    "@types/node": "^24",
+    "@types/node": "^26",
     "@types/pg": "^8.23.1",
     "tsx": "^4",
     "typescript": "^5",
