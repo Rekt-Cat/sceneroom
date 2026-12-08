@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useCollabStore } from "@/collab/collabStore";
 import { NAME_MAX_LENGTH, defaultName } from "@/collab/presence";
+import { voiceMarks } from "@/voice/voiceMarks";
+import { useVoiceStore } from "@/voice/voiceStore";
 
 /** How many other people get their own circle before "+N". */
 const MAX_AVATARS = 4;
@@ -11,17 +13,20 @@ function Avatar({
   name,
   color,
   ring,
+  speaking,
 }: {
   name: string;
   color: string;
   ring?: boolean;
+  /** In the voice call and speaking: a bright ring. */
+  speaking?: boolean;
 }) {
   return (
     <span
       aria-hidden="true"
       style={{ backgroundColor: color }}
       className={`grid size-6 place-items-center rounded-full text-[11px] font-semibold text-[#13202a] ${
-        ring ? "ring-2 ring-ed-text-3" : ""
+        speaking ? "ring-2 ring-ed-accent" : ring ? "ring-2 ring-ed-text-3" : ""
       }`}
     >
       {name.trim().charAt(0).toUpperCase() || "?"}
@@ -97,7 +102,9 @@ function MyName() {
 export default function PresenceBar() {
   const active = useCollabStore((state) => state.active);
   const people = useCollabStore((state) => state.people);
+  const roster = useVoiceStore((state) => state.people);
   if (!active) return null;
+  const marks = voiceMarks(people, roster);
   const shown = people.slice(0, MAX_AVATARS);
   const more = people.length - shown.length;
   return (
@@ -112,9 +119,26 @@ export default function PresenceBar() {
           role="img"
           data-testid="presence-person"
           aria-label={person.name}
-          title={person.name}
+          title={
+            marks.has(person.clientId)
+              ? `${person.name} (in the voice call)`
+              : person.name
+          }
         >
-          <Avatar name={person.name} color={person.color} />
+          <Avatar
+            name={person.name}
+            color={person.color}
+            speaking={marks.get(person.clientId)?.speaking === true}
+          />
+          {marks.has(person.clientId) && (
+            <span
+              data-testid="presence-voice"
+              aria-hidden="true"
+              className="ml-px text-[10px] text-ed-text-3"
+            >
+              ♪
+            </span>
+          )}
         </span>
       ))}
       {more > 0 && (

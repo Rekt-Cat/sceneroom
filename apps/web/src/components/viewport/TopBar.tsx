@@ -23,6 +23,7 @@ import {
 import { useSceneStore } from "@/store/sceneStore";
 import { Icon, type IconName } from "./icons";
 import PresenceBar from "./PresenceBar";
+import VoiceControls from "./VoiceControls";
 import ShareDialog from "./ShareDialog";
 import SceneTabs from "./SceneTabs";
 
@@ -311,6 +312,7 @@ export default function TopBar({ projectId }: { projectId: string }) {
       <span className="h-5 w-px bg-ed-line-strong" aria-hidden="true" />
       <SceneTabs />
       <PresenceBar />
+      <VoiceControls />
       <SaveStatus />
       <CollabStatusBadge />
     </header>
