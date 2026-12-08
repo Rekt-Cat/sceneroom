@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-labelledby="t d" font-family="Inter, system-ui, sans-serif">
+  <title id="t">A voice call: the server introduces, the browsers talk directly</title>
+  <desc id="d">Alice and Bob each press Join voice. Each browser opens its own connection to the collab server, which checks the token and the membership in Postgres, keeps the call list in memory and forwards offers, answers and network addresses to exactly one person. A STUN server tells each browser its public address. The audio then goes straight between the browsers and never through the server. Nothing is recorded or stored.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#13202a"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0a6c8a"/></marker>
+  </defs>
+  <rect width="960" height="560" fill="#f2f5f6"/>
+  <text x="32" y="38" font-size="22" font-weight="700" fill="#13202a">A voice call: the server introduces, the browsers talk directly</text>
+  <text x="32" y="60" font-size="13" fill="#55656f">Members of an online project (opened with an account), up to 6 people. A mesh: every pair has its own link.</text>
+
+  <text x="32" y="96" font-size="13" font-weight="700" fill="#0a6c8a">ALICE'S BROWSER</text>
+  <rect x="32" y="104" width="250" height="150" rx="12" fill="#fff" stroke="#13202a" stroke-width="2"/>
+  <text x="44" y="126" font-size="13" font-weight="700" fill="#13202a">1. Join voice (a click)</text>
+  <text x="44" y="146" font-size="12" fill="#13202a">Only now is the microphone asked for.</text>
+  <text x="44" y="163" font-size="12" fill="#13202a">Its own connection to the server,</text>
+  <text x="44" y="180" font-size="12" fill="#13202a">for project:&lt;id&gt; (an empty document</text>
+  <text x="44" y="197" font-size="12" fill="#13202a">that is never saved).</text>
+  <text x="44" y="220" font-size="12" fill="#13202a">Mute = track switched off.</text>
+
+  <text x="678" y="96" font-size="13" font-weight="700" fill="#0a6c8a">BOB'S BROWSER (joins later)</text>
+  <rect x="678" y="104" width="250" height="150" rx="12" fill="#fff" stroke="#13202a" stroke-width="2"/>
+  <text x="690" y="126" font-size="13" font-weight="700" fill="#13202a">2. Bob joins, then offers</text>
+  <text x="690" y="146" font-size="12" fill="#13202a">He learns who is in the call and sends</text>
+  <text x="690" y="163" font-size="12" fill="#13202a">an offer to each of them. Those already</text>
+  <text x="690" y="180" font-size="12" fill="#13202a">in the call only answer, so two people</text>
+  <text x="690" y="197" font-size="12" fill="#13202a">never offer at once.</text>
+
+  <text x="340" y="96" font-size="13" font-weight="700" fill="#0a6c8a">COLLAB SERVER (set-up messages only)</text>
+  <rect x="340" y="104" width="280" height="150" rx="12" fill="#fff" stroke="#13202a" stroke-width="2"/>
+  <text x="352" y="126" font-size="13" font-weight="700" fill="#13202a">The switchboard</text>
+  <text x="352" y="146" font-size="12" fill="#13202a">Checks the token and re-reads the</text>
+  <text x="352" y="163" font-size="12" fill="#13202a">membership (Postgres). Keeps the call</text>
+  <text x="352" y="180" font-size="12" fill="#13202a">list in memory. Forwards each message</text>
+  <text x="352" y="197" font-size="12" fill="#13202a">to exactly one person. Size, rate and</text>
+  <text x="352" y="214" font-size="12" fill="#13202a">full-call limits. Never sees the sound.</text>
+
+  <path d="M282 160 H340" stroke="#0a6c8a" stroke-width="2.2" fill="none" marker-start="url(#b)" marker-end="url(#b)"/>
+  <path d="M678 160 H620" stroke="#0a6c8a" stroke-width="2.2" fill="none" marker-start="url(#b)" marker-end="url(#b)"/>
+  <text x="288" y="148" font-size="10" fill="#0a6c8a">offers,</text><text x="288" y="182" font-size="10" fill="#0a6c8a">answers</text>
+  <text x="626" y="148" font-size="10" fill="#0a6c8a">network</text><text x="626" y="182" font-size="10" fill="#0a6c8a">addresses</text>
+
+  <rect x="340" y="290" width="280" height="64" rx="12" fill="#fff" stroke="#13202a" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="352" y="312" font-size="13" font-weight="700" fill="#13202a">STUN (Cloudflare, free)</text>
+  <text x="352" y="332" font-size="12" fill="#13202a">"What is my public address?" It sees</text>
+  <text x="352" y="347" font-size="12" fill="#13202a">each joiner's IP address, nothing else.</text>
+  <path d="M200 254 L200 322 H340" stroke="#13202a" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-end="url(#a)"/>
+  <path d="M780 254 L780 322 H620" stroke="#13202a" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-end="url(#a)"/>
+
+  <rect x="32" y="392" width="896" height="64" rx="12" fill="#e5f4ea" stroke="#13202a" stroke-width="2"/>
+  <text x="48" y="418" font-size="14" font-weight="700" fill="#13202a">3. The sound goes straight from browser to browser (WebRTC, Opus)</text>
+  <text x="48" y="438" font-size="12" fill="#13202a">Never through our servers, so it costs us no bandwidth. Nothing is recorded or stored. The others see your IP address.</text>
+  <path d="M157 254 L157 392" stroke="#13202a" stroke-width="3" fill="none" marker-end="url(#a)"/>
+  <path d="M803 254 L803 392" stroke="#13202a" stroke-width="3" fill="none" marker-start="url(#a)"/>
+
+  <text x="32" y="488" font-size="13" font-weight="700" fill="#8a5a00">WHEN IT GOES WRONG</text>
+  <text x="32" y="508" font-size="12" fill="#13202a">No TURN server (we would pay for the audio): on a strict network a link fails after 20 s and two retries; the list says "could not connect".</text>
+  <text x="32" y="525" font-size="12" fill="#13202a">Microphone blocked or missing: a plain message, not joined. Connection to the server lost: the call ends, the microphone stops, press Join again.</text>
+  <text x="32" y="542" font-size="12" fill="#13202a">Share-link guests and strangers get no Voice button, and the server refuses them anyway. A removed member is dropped at once.</text>
+</svg>

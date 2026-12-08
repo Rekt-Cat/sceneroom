@@ -2567,8 +2567,8 @@
                 <td><code>TopBar.tsx</code></td>
                 <td>
                   HomeButton, HistoryButton (undo / redo with labels),
-                  FileButtons, ShareButton, SceneTabs, PresenceBar, SaveStatus,
-                  CollabStatusBadge
+                  FileButtons, ShareButton, SceneTabs, PresenceBar,
+                  VoiceControls, SaveStatus, CollabStatusBadge
                 </td>
               </tr>
               <tr>
@@ -2580,6 +2580,17 @@
                 <td>3</td>
                 <td><code>components/viewport/PresenceBar.tsx</code></td>
                 <td>avatars of the other people (hidden when alone)</td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td><code>components/viewport/VoiceControls.tsx</code></td>
+                <td>
+                  Voice button and panel (Join, Mute, Leave); only online with
+                  an account. Calls <code>voice/voiceController.ts</code>, which
+                  opens the voice connection (<code>voiceSignal.ts</code>), one
+                  <code>peerLink.ts</code> per person and the microphone
+                  (<code>voiceSession.ts</code>) only after the click
+                </td>
               </tr>
             </tbody>
           </table>

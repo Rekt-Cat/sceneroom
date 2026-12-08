@@ -2,6 +2,7 @@
 
 ## Current status
 
+- **2026-12-08:** voice calls built on `feat/voice-call` (not merged): direct browser-to-browser audio for members of an online project, the collab server only relays set-up messages, plus a membership re-check at connect (`docs/backend/VOICE.md`, `docs/diagrams/backend/voice-call.svg`, DECISIONS.md). Steps 1 to 9 are committed; step 10 (documents) is written, then tester, reviewer and the quality gate. **Next:** the by-hand checklist in `VOICE.md` section 6 (real microphones, two computers, Safari and Firefox), then push and open the pull request.
 - **2026-12-03:** the login page is merged (#38) and live. On `chore/e2e-accounts`: the GitHub browser job also runs the account and login tests. **Next:** push, open the pull request and check that job; then the by-hand login checks on the live site.
 - **2026-12-02:** login page before the home screen built (provider-neutral; skippable; `docs/backend/LOGIN-PAGE.md`), three commits on `feature/collab-design`. **Next:** push, check by hand (private window, GitHub sign-in, Cancel, sign-out), then gate tests in GitHub CI (separate commit).
 - **2026-11-26:** fixed objects vanishing on other screens while a changed mesh or picture downloads, and other people's moves now glide (`docs/diagrams/backend/remote-changes.svg`, DECISIONS.md). **Next:** push and merge to `main`, then check with two people on the live site.
