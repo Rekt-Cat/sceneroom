@@ -1300,7 +1300,7 @@ Also learned: a test that clicks a button before the last change was stored race
 - **Who:** every member (any role) may join, speak and listen; share-link guests (no account) cannot. One tab per person.
 - **Limits:** 6 people by default (`VOICE_MAX_PEOPLE`, 2 to 12), because a mesh has N-1 uploads each. The other numbers are proposals
   to settle with the owner's other limits (see `TUNING.md`).
-- **Privacy:** the microphone opens only after the Join click; an always-visible line says the others see your IP address and that
+- **Privacy:** the microphone opens only after the Join click; a line in the voice panel, shown before Join, says the others see your IP address and that
   nothing is recorded. A screen reader is not told "X is talking" (the list says so). No first-time pop-up.
 - **STUN only, no TURN:** Cloudflare's free STUN by default (changeable). A `turn:` address is refused because a relay would carry
   audio through a server we pay for. Cost: people on strict networks cannot connect and see a plain message.

@@ -72,31 +72,29 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 74: 6. Risks
   - 85: 7. Tests
 
-## docs/backend/VOICE.md (115 lines)
+## docs/backend/VOICE.md (124 lines)
 
 - 1: Voice calls (built 2026-12-08, branch `feat/voice-call`)
   - 6: 1. What a person sees
   - 20: 2. How it works, in plain words
   - 51: 3. Where the code is
   - 65: 4. What the server checks (permissions)
-  - 85: 5. What is stored, and what it costs
-  - 96: 6. Not verified: check by hand
-  - 111: 7. Known limits and follow-ups
+  - 92: 5. What is stored, and what it costs
+  - 105: 6. Not verified: check by hand
+  - 120: 7. Known limits and follow-ups
 
-## docs/dev/FOLLOW-UPS.md (14 lines)
+## docs/dev/FOLLOW-UPS.md (17 lines)
 
 - 1: Follow-ups
 
-## docs/dev/HANDOFF.md (45 lines)
+## docs/dev/HANDOFF.md (65 lines)
 
-- 1: Handoff
-  - 8: Next step
-  - 12: State
-  - 20: Decisions
-  - 26: Gotchas
-  - 34: Check commands
-  - 38: Open questions
-  - 42: Read first
+- 1: Handoff: voice calls (branch `feat/voice-call`)
+  - 10: Where we are
+  - 29: Next
+  - 40: Open points to settle with the owner
+  - 51: Rules to keep
+  - 61: Not verified yet
 
 ## docs/dev/LEAKED-SECRET.md (39 lines)
 
@@ -421,7 +419,7 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
     - 245: Phase 16: Usability and professional workflow (runs alongside every phase)
   - 274: Milestones
 
-## docs/overview/TUNING.md (853 lines)
+## docs/overview/TUNING.md (858 lines)
 
 - 1: Things you can tune yourself
   - 6: How to try a change

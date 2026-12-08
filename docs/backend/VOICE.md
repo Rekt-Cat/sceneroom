@@ -10,7 +10,7 @@ checked on the server, and what still has to be tried by hand. The plan it was b
 - Every member may join, speak and listen, whatever their role (owner, editor, commenter, viewer). Talking is not editing.
 - **Voice** in the top bar opens a small panel with one line of text and a **Join voice** button. The microphone is asked for
   only after that click. Then: a list of the people in the call (talking, muted, connecting, could not connect), **Mute** and
-  **Leave**. A speaking ring and a headset mark also show on the people list at the top.
+  **Leave**. A speaking ring and a headset mark also show on the people list at the top, for the people who are in the call themselves (the list that says who is in the call comes from the call).
 - The line people read before joining: _"Voice goes directly between the browsers in the call, not through our server. The
   others in the call can see your internet (IP) address. Nothing is recorded."_
 - Up to **6 people** in one call (`VOICE_MAX_PEOPLE`, 2 to 12). The 7th sees "the call is full".
@@ -70,14 +70,21 @@ Every check is on the server; the page hiding a button is only a courtesy.
    **re-reads the person's membership** from Postgres (when `DATABASE_URL` is set) and uses the _current_ role: a removed
    member is refused, a demoted one is read-only. This was added in the same branch because a removed member's old token
    would otherwise still open a voice connection. File requests use the same lookup with a 5 s cache.
-2. **Per message** (`voiceRelay.ts`, in this order): size (16 KiB) → rate → parse (JSON, then Zod) → the document must be a
-   `project:` one → the token must carry a user id (a share-link token has none, so guests cannot use voice) → by type:
-   `join` (the same person twice = `already-in-call`, full = `full`), `signal` (sender joined, target joined in the same
+2. **When a voice connection opens** (`voiceRelay.ts`, `opened`): the document must be a `project:` one and the token must
+   carry a user id (a share-link token has none, so guests cannot use voice), else it is closed at once (4403). A person may
+   hold at most 3 voice connections, and a connection that has not joined within 10 s is closed. A `project:` document is
+   read-only for everyone: it carries voice messages only.
+   **Per message** (in this order): size (16 KiB) → rate → parse (JSON, then Zod) → by type: `join` (see 3), `signal` (sender joined, target joined in the same
    project and not the sender; the server sets `from`), `mute`, `leave`.
-3. **Flooding:** two buckets per connection (100 messages burst at 20/s; 128 KiB burst at 16 KiB/s). A dropped message is
+3. **At a join the membership is read again** (when `DATABASE_URL` is set), because a token can be older than a removal:
+   a removed member is refused and closed (4403). This is a database query, so it is limited: a person already in the call
+   repeating `join` costs nothing (they get the list again), and a person not in the call may cause a query only once every
+   2 s per connection (`VOICE_JOIN_CHECK_GAP_MS`); faster joins are dropped and count towards the 200 below. The query pool
+   (3 connections) gives up after 5 s, and then the person is refused.
+4. **Flooding:** two buckets per connection (100 messages burst at 20/s; 128 KiB burst at 16 KiB/s). A dropped message is
    counted; after 200 drops the voice connection is closed with code 4429. The scene connection is not affected.
-4. **Removal:** removing a member disconnects them at once (4403) and the others get `peer-left`.
-5. **Not checked mid-call:** a demotion or an expired token does not end a call already running (tokens are checked at
+5. **Removal:** removing a member disconnects them at once (4403) and the others get `peer-left`.
+6. **Not checked mid-call:** a demotion or an expired token does not end a call already running (tokens are checked at
    connect). Voice is not an edit, so this was accepted.
 
 Logs never contain SDP, candidates or names.
@@ -87,7 +94,9 @@ Logs never contain SDP, candidates or names.
 - **Stored:** nothing. No table, no file, no recording. The call list is in the collab server's memory; a test proves no row
   is written for `project:<id>`.
 - **Our cost:** audio does not pass through us. Signalling is a few hundred small messages when a call starts. Per Join: one
-  token request (Vercel) and, for the first voice connection of a project after a restart, one document load (Neon).
+  token request (Vercel), two membership queries (Neon: one when the voice connection opens, one at the join; the scene
+  connection also reads membership once at its own connect) and, for the first voice connection of a project after a
+  restart, one document load (Neon).
   A hostile member can send at most about 16 KiB/s before being closed. One collab-server instance is assumed (the call list
   is per process).
 - **Outside dependency:** the STUN server (free; Cloudflare). If it is down, two people on one network still connect, others
