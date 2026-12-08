@@ -32,6 +32,7 @@ function statusOf(person: VoicePerson, speaking: boolean): string {
 export default function VoiceControls() {
   const active = useCollabStore((state) => state.active);
   const mode = useCollabStore((state) => state.mode);
+  const status = useCollabStore((state) => state.status);
   const me = useCollabStore((state) => state.me);
   const others = useCollabStore((state) => state.people);
   const myName = useCollabStore((state) => state.myName);
@@ -62,7 +63,8 @@ export default function VoiceControls() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  if (!active || mode !== "account") return null;
+  // "refused": the server did not let this person in (not a member, or removed), so there is no call to join
+  if (!active || mode !== "account" || status === "refused") return null;
 
   const shownName = cleanName(myName ?? "") ?? defaultName(me?.clientId ?? 0);
 

@@ -48,6 +48,9 @@ export default defineConfig({
         "--use-angle=swiftshader",
         "--enable-unsafe-swiftshader",
         "--ignore-gpu-blocklist",
+        // The voice tests: a made-up microphone (a beep) that needs no permission prompt and no real device
+        "--use-fake-device-for-media-stream",
+        "--use-fake-ui-for-media-stream",
       ],
     },
   },
@@ -75,6 +78,8 @@ export default defineConfig({
         COLLAB_SECRET: COLLAB_TEST_SECRET,
         // So that removing a member in a test disconnects them from the test collab server at once
         COLLAB_ADMIN_URL: `http://127.0.0.1:${COLLAB_TEST_PORT}`,
+        // Voice tests: no STUN server, so a call needs no internet (two windows on one machine find each other directly)
+        NEXT_PUBLIC_VOICE_STUN_URLS: "off",
       },
     },
     {
