@@ -51,3 +51,6 @@ apps/collab-server/data/
 
 # Prisma client generated from schema.prisma (pnpm --filter @sceneroom/db generate)
 packages/db/src/generated/
+
+# CatKit run files (plans, reports, saved briefs)
+.catkit/
