@@ -26,7 +26,13 @@ export class PostgresMemberLookup implements MemberLookup {
   private readonly pool: Pool;
 
   constructor(connectionString: string) {
-    this.pool = new Pool({ connectionString, max: 3 });
+    // Timeouts so a slow database makes a check fail (the person is refused) instead of queueing without end
+    this.pool = new Pool({
+      connectionString,
+      max: 3,
+      connectionTimeoutMillis: 5000,
+      query_timeout: 5000,
+    });
     this.pool.on("error", (error) => {
       console.error(
         "Postgres connection error (the pool will reconnect):",

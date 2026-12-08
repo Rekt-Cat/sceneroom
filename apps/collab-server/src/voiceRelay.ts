@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import type { LinkRole } from "@sceneroom/link-token";
 import {
   VOICE_DEFAULT_MAX_PEOPLE,
   VOICE_MAX_MESSAGE_BYTES,
@@ -9,8 +8,27 @@ import {
   type VoiceServerMessage,
 } from "@sceneroom/shared";
 import { parseDocumentName } from "./documentName";
-import type { Logger } from "./logger";
-import type { MemberLookup } from "./memberLookup";
+import { admitPeer } from "./voiceAdmit";
+import { checkMembership } from "./voiceMembership";
+import { refuseVoice, sendVoice } from "./voiceSender";
+import {
+  VOICE_BYTE_BUCKET,
+  VOICE_CLOSE_NOT_ALLOWED,
+  VOICE_CLOSE_TOO_MANY,
+  VOICE_JOIN_CHECK_GAP_MS,
+  VOICE_JOIN_TIMEOUT_MS,
+  VOICE_MAX_DROPS,
+  VOICE_MAX_SOCKETS_PER_USER,
+  VOICE_MESSAGE_BUCKET,
+  newConnectionState,
+  type ConnectionState,
+  type Peer,
+  type VoiceConnection,
+  type VoiceRelayOptions,
+} from "./voiceRelayTypes";
+
+// The constants and types used to live here; other files and the tests still import them from this file
+export * from "./voiceRelayTypes";
 
 /**
  * The relay of voice calls (docs/backend/VOICE.md). The audio goes directly between browsers; this only passes the small
@@ -21,93 +39,6 @@ import type { MemberLookup } from "./memberLookup";
  * It does not know Hocuspocus: `createServer.ts` hands it a small `VoiceConnection` for each connection to a project
  * document, so the rules can be tested with plain objects.
  */
-
-/** A voice connection with no `voice/join` after this long is closed (ms). */
-export const VOICE_JOIN_TIMEOUT_MS = 10_000;
-/** The most voice connections one person may hold open in one project (two tabs, and one spare while one reconnects). */
-export const VOICE_MAX_SOCKETS_PER_USER = 3;
-/** Messages: a burst of this many, refilled at this many a second. */
-export const VOICE_MESSAGE_BUCKET = { capacity: 100, perSecond: 20 } as const;
-/** Bytes: a burst of 128 KiB, refilled at 16 KiB a second. */
-export const VOICE_BYTE_BUCKET = {
-  capacity: 131_072,
-  perSecond: 16_384,
-} as const;
-/** After this many dropped messages the voice connection is closed. */
-export const VOICE_MAX_DROPS = 200;
-export const VOICE_CLOSE_TOO_MANY = 4429;
-export const VOICE_CLOSE_NOT_ALLOWED = 4403;
-
-export type VoiceConnection = {
-  /** What the token said (set by `onAuthenticate`). */
-  context: { projectId: string; role: LinkRole; userId?: string };
-  send: (payload: string) => void;
-  /** Runs the callback when the connection has closed. */
-  onClose: (callback: () => void) => void;
-  close: (code: number, reason: string) => void;
-};
-
-export type VoiceRelayOptions = {
-  logger: Logger;
-  /** The most people in one call (VOICE_MAX_PEOPLE). */
-  maxPeople?: number;
-  /** When set, membership is checked again at every join (a token can be older than a removal). */
-  members?: MemberLookup;
-  /** Milliseconds. For tests. */
-  now?: () => number;
-  /** Makes the ids of people in a call. For tests. */
-  newId?: () => string;
-  setTimer?: (callback: () => void, ms: number) => unknown;
-  clearTimer?: (handle: unknown) => void;
-};
-
-type Peer = {
-  id: string;
-  name: string;
-  muted: boolean;
-  userId: string;
-  connection: VoiceConnection;
-};
-
-type ConnectionState = {
-  documentName: string;
-  closed: boolean;
-  /** A join that is waiting for the membership check. */
-  joining: boolean;
-  peerId: string | null;
-  joinTimer: unknown;
-  messages: Bucket;
-  bytes: Bucket;
-  drops: number;
-  /** True after a drop was answered, until a message is accepted again (one answer per streak). */
-  told: boolean;
-  lastLoggedAt: number;
-};
-
-/** A bucket that fills at a steady speed up to a limit; a message takes from it, and finds it empty when too fast. */
-class Bucket {
-  private tokens: number;
-  private last: number;
-  constructor(
-    private readonly capacity: number,
-    private readonly perSecond: number,
-    now: number,
-  ) {
-    this.tokens = capacity;
-    this.last = now;
-  }
-  take(cost: number, now: number): boolean {
-    const elapsed = Math.max(0, now - this.last);
-    this.tokens = Math.min(
-      this.capacity,
-      this.tokens + (elapsed / 1000) * this.perSecond,
-    );
-    this.last = now;
-    if (this.tokens < cost) return false;
-    this.tokens -= cost;
-    return true;
-  }
-}
 
 export type VoiceRelay = {
   /** A connection to a project document was made. Closes it when it may not be used for voice. */
@@ -141,27 +72,10 @@ export function createVoiceRelay(options: VoiceRelayOptions): VoiceRelay {
   const socketKey = (c: VoiceConnection) =>
     `${c.context.projectId}\u0000${c.context.userId ?? ""}`;
 
-  const encode = (message: VoiceServerMessage) => JSON.stringify(message);
-  const toPeer = (p: Peer): VoicePeer => ({
-    id: p.id,
-    name: p.name,
-    muted: p.muted,
-  });
-
-  function sendTo(connection: VoiceConnection, message: VoiceServerMessage) {
-    try {
-      connection.send(encode(message));
-    } catch (error) {
-      // A connection that is closing cannot be written to; its own close handler cleans up
-      logger.warn(
-        `voice: could not send to a connection (${error instanceof Error ? error.message : "unknown"})`,
-      );
-    }
-  }
-
-  function refuse(connection: VoiceConnection, reason: VoiceRefusalReason) {
-    sendTo(connection, { t: "voice/refused", reason });
-  }
+  const sendTo = (c: VoiceConnection, m: VoiceServerMessage) =>
+    sendVoice(logger, c, m);
+  const refuse = (c: VoiceConnection, r: VoiceRefusalReason) =>
+    refuseVoice(logger, c, r);
 
   function startJoinTimer(connection: VoiceConnection, state: ConnectionState) {
     clearJoinTimer(state);
@@ -229,59 +143,17 @@ export function createVoiceRelay(options: VoiceRelayOptions): VoiceRelay {
     }
   }
 
-  function admit(
+  const admit = (
     connection: VoiceConnection,
     state: ConnectionState,
     name: string,
-  ) {
-    const userId = connection.context.userId!;
-    // Again, after the wait for the membership check
-    if (state.closed) return;
-    if (state.peerId !== null) {
-      // Joined already: answer with the same list again, nothing changes
-      const call = calls.get(state.documentName);
-      const me = call?.get(state.peerId);
-      if (call && me) {
-        sendTo(connection, {
-          t: "voice/joined",
-          you: me.id,
-          max: maxPeople,
-          peers: [...call.values()].filter((p) => p !== me).map(toPeer),
-        });
-      }
-      return;
-    }
-    const call = calls.get(state.documentName) ?? new Map<string, Peer>();
-    if ([...call.values()].some((p) => p.userId === userId)) {
-      refuse(connection, "already-in-call");
-      return;
-    }
-    if (call.size >= maxPeople) {
-      refuse(connection, "full");
-      return;
-    }
-    const peer: Peer = {
-      id: newId(),
-      name,
-      muted: false,
-      userId,
+  ) =>
+    admitPeer(
+      { calls, maxPeople, newId, sendTo, refuse, clearJoinTimer },
       connection,
-    };
-    const before = [...call.values()];
-    call.set(peer.id, peer);
-    calls.set(state.documentName, call);
-    state.peerId = peer.id;
-    clearJoinTimer(state);
-    sendTo(connection, {
-      t: "voice/joined",
-      you: peer.id,
-      max: maxPeople,
-      peers: before.map(toPeer),
-    });
-    for (const other of before) {
-      sendTo(other.connection, { t: "voice/peer-joined", peer: toPeer(peer) });
-    }
-  }
+      state,
+      name,
+    );
 
   return {
     opened(connection, documentName) {
@@ -300,27 +172,7 @@ export function createVoiceRelay(options: VoiceRelayOptions): VoiceRelay {
       }
       open.add(connection);
       sockets.set(key, open);
-      const t = now();
-      const state: ConnectionState = {
-        documentName,
-        closed: false,
-        joining: false,
-        peerId: null,
-        joinTimer: null,
-        messages: new Bucket(
-          VOICE_MESSAGE_BUCKET.capacity,
-          VOICE_MESSAGE_BUCKET.perSecond,
-          t,
-        ),
-        bytes: new Bucket(
-          VOICE_BYTE_BUCKET.capacity,
-          VOICE_BYTE_BUCKET.perSecond,
-          t,
-        ),
-        drops: 0,
-        told: false,
-        lastLoggedAt: -Infinity,
-      };
+      const state = newConnectionState(documentName, now());
       states.set(connection, state);
       connection.onClose(() => onClosed(connection, state));
       startJoinTimer(connection, state);
@@ -353,26 +205,33 @@ export function createVoiceRelay(options: VoiceRelayOptions): VoiceRelay {
 
       if (message.t === "voice/join") {
         if (state.joining) return;
+        // Already in the call: answer with the list again. No database query, so repeating it costs nothing.
+        if (state.peerId !== null) {
+          admit(connection, state, message.name);
+          return;
+        }
+        // Each check is a database query shared with every connect: a person may ask for one only now and then
+        if (
+          options.members &&
+          t - state.lastCheckAt < VOICE_JOIN_CHECK_GAP_MS
+        ) {
+          countDrop(connection, state, "too fast");
+          return;
+        }
+        state.lastCheckAt = t;
         state.joining = true;
         try {
           if (options.members) {
-            let current: LinkRole | null;
-            try {
-              current = await options.members.roleOf(
-                connection.context.projectId,
-                connection.context.userId!,
-              );
-            } catch (error) {
-              logger.error(
-                `voice: could not check membership (${error instanceof Error ? error.message : String(error)})`,
-              );
+            const check = await checkMembership(
+              options.members,
+              connection.context.projectId,
+              connection.context.userId!,
+              logger,
+            );
+            if (check !== "member") {
               refuse(connection, "not-allowed");
-              return;
-            }
-            if (!current) {
-              logger.warn("voice: a person who is not a member tried to join");
-              refuse(connection, "not-allowed");
-              connection.close(VOICE_CLOSE_NOT_ALLOWED, "Not allowed");
+              if (check === "removed")
+                connection.close(VOICE_CLOSE_NOT_ALLOWED, "Not allowed");
               return;
             }
           }

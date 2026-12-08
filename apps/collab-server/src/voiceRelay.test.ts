@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  VOICE_JOIN_CHECK_GAP_MS,
   VOICE_JOIN_TIMEOUT_MS,
   VOICE_MAX_DROPS,
   VOICE_MAX_SOCKETS_PER_USER,
@@ -348,6 +349,61 @@ describe("voice relay", () => {
       await s.relay.handle(c, DOC, join());
       expect(c.sent[0]).toEqual({ t: "voice/refused", reason: "not-allowed" });
       expect(s.relay.size(DOC)).toBe(0);
+    });
+
+    it("does not ask the database again when a joined person repeats join", async () => {
+      let asked = 0;
+      const s = setup({
+        members: {
+          roleOf: async () => {
+            asked += 1;
+            return "viewer";
+          },
+        },
+      });
+      const a = await joined(s, "u1");
+      expect(asked).toBe(1);
+      for (let i = 0; i < 50; i++) await s.relay.handle(a, DOC, join());
+      expect(asked).toBe(1);
+      expect(s.relay.size(DOC)).toBe(1);
+    });
+
+    it("asks the database at most once in a while for a person who is not in the call", async () => {
+      let asked = 0;
+      const s = setup({
+        maxPeople: 1,
+        members: {
+          roleOf: async () => {
+            asked += 1;
+            return "viewer";
+          },
+        },
+      });
+      await joined(s, "u1");
+      const c = fake("u2");
+      s.relay.opened(c, DOC);
+      for (let i = 0; i < 30; i++) await s.relay.handle(c, DOC, join());
+      expect(asked).toBe(2);
+      // the person is told they are too fast (one answer for each request, none costs a query)
+      expect(c.sent.at(-1)).toEqual({
+        t: "voice/refused",
+        reason: "too-many-messages",
+      });
+      s.advance(VOICE_JOIN_CHECK_GAP_MS);
+      await s.relay.handle(c, DOC, join());
+      expect(asked).toBe(3);
+    });
+
+    it("closes a connection that keeps asking to join too fast", async () => {
+      const s = setup({
+        maxPeople: 1,
+        members: { roleOf: async () => "viewer" },
+      });
+      await joined(s, "u1");
+      const c = fake("u2");
+      s.relay.opened(c, DOC);
+      for (let i = 0; i < 300; i++) await s.relay.handle(c, DOC, join());
+      expect(c.closed?.code).toBe(4429);
     });
 
     it("lets a current member join (any role)", async () => {

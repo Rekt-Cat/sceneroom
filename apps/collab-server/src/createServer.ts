@@ -167,7 +167,9 @@ export function createCollabServer(options: CollabServerOptions) {
         }
         role = current;
       }
-      if (role === "viewer") connectionConfig.readOnly = true;
+      // A project document carries voice messages only and is never written, whatever the role
+      if (role === "viewer" || name.kind === "project")
+        connectionConfig.readOnly = true;
       return {
         projectId: check.projectId,
         role,

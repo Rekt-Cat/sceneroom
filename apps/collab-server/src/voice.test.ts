@@ -9,6 +9,7 @@ import {
 import { createCollabServer } from "./createServer";
 import { MemoryFileStore } from "./fileStore";
 import type { Logger } from "./logger";
+import type { MemberLookup } from "./memberLookup";
 import { MemoryStore } from "./store";
 
 const SECRET = "a-test-secret-that-is-long-enough-123";
@@ -48,7 +49,7 @@ describe("voice over the collab server", () => {
     for (const s of servers.splice(0)) await s.destroy();
   });
 
-  async function start() {
+  async function start(members?: MemberLookup) {
     const store = new MemoryStore();
     const lines: string[] = [];
     const logger: Logger = {
@@ -72,6 +73,7 @@ describe("voice over the collab server", () => {
       debounceMs: 20,
       maxDebounceMs: 100,
       voiceMaxPeople: 2,
+      ...(members ? { members } : {}),
     });
     await server.listen();
     servers.push(server);
@@ -250,5 +252,47 @@ describe("voice over the collab server", () => {
     }
     await pause(150);
     expect(b.messages).toEqual([]);
+  });
+  describe("with the membership check on (a database of members)", () => {
+    it("refuses a removed member's old token, and lets a current member in", async () => {
+      const { server } = await start({
+        roleOf: async (_project, user) => (user === "u-gone" ? null : "editor"),
+      });
+      const gone = open(server, token("editor", "u-gone"));
+      await until(() => gone.failed(), "removed member refused");
+      const here = open(server, token("editor", "u1"));
+      await ready(here);
+    });
+
+    it("closes a person who was removed after connecting, when they try to join", async () => {
+      let member = true;
+      const { server } = await start({
+        roleOf: async () => (member ? "viewer" : null),
+      });
+      const a = open(server, token("viewer", "u1"));
+      await ready(a);
+      member = false;
+      a.send({ t: "voice/join", name: "Ann" });
+      await until(() => kinds(a).includes("voice/refused"), "refused");
+      await until(() => a.closed(), "closed");
+      expect(kinds(a)).not.toContain("voice/joined");
+    });
+
+    it("asks the database once for the connect and once for the join, however often join is repeated", async () => {
+      let asked = 0;
+      const { server } = await start({
+        roleOf: async () => {
+          asked += 1;
+          return "viewer";
+        },
+      });
+      const a = open(server, token("viewer", "u1"));
+      await ready(a);
+      a.send({ t: "voice/join", name: "Ann" });
+      await until(() => kinds(a).includes("voice/joined"), "joined");
+      for (let i = 0; i < 40; i++) a.send({ t: "voice/join", name: "Ann" });
+      await pause(300);
+      expect(asked).toBe(2);
+    });
   });
 });
