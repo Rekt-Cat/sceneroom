@@ -103,6 +103,8 @@ export function createMeshEngine(deps: SessionDeps): VoiceEngine {
   }
 
   function startLink(peerId: string, offerer: boolean) {
+    // A second `joined` for the same person must not leave the first connection open
+    links.get(peerId)?.close();
     const link = deps.createLink({
       offerer,
       localStream: stream!,

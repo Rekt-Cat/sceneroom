@@ -139,6 +139,18 @@ test("two members talk: audio arrives, mute stops it, leave ends the microphone"
   await expect(alice.locator("audio[data-voice-remote]")).toHaveCount(0);
 });
 
+test("closing the page stops the microphone (pagehide)", async ({
+  browser,
+}) => {
+  const room = await aliceOnline(browser);
+  await joinCall(room.alice);
+  expect((await voiceState(room.alice)).tracks.live).toBe(1);
+  await room.alice.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await expect
+    .poll(async () => (await voiceState(room.alice)).tracks)
+    .toMatchObject({ live: 0, ended: 1 });
+});
+
 test("a removed member is dropped from the call", async ({ browser }) => {
   const room = await aliceOnline(browser);
   const bob = await bobOnline(browser, room, "editor");

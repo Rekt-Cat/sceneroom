@@ -54,6 +54,8 @@ export function createPeerLink(options: PeerLinkOptions): PeerLink {
   let attempt = 0;
   let timer: unknown = null;
   let queued: RTCIceCandidateInit[] = [];
+  /** The offerer has sent an offer and not yet had the answer: addresses that arrive now belong to the new offer. */
+  let waitingForAnswer = false;
 
   const setState = (next: LinkState) => {
     if (closed || state === next || state === "failed") return;
@@ -64,28 +66,35 @@ export function createPeerLink(options: PeerLinkOptions): PeerLink {
     if (timer !== null) clearTimer(timer);
     timer = null;
   };
-  const failNow = () => {
+  /** The link is lost. The offerer closes the connection (it has no more tries); the other side leaves it for `close`. */
+  const failNow = (closeConnection: boolean) => {
     stopTimer();
     setState("failed");
-    pc.close();
+    if (closeConnection) pc.close();
   };
   const watch = () => {
     stopTimer();
     timer = setTimer(() => {
       timer = null;
-      if (!closed && state !== "connected") troubled();
+      if (closed || state === "connected") return;
+      if (options.offerer) troubled();
+      else failNow(false);
     }, LINK_TIMEOUT_MS);
   };
-  /** Something is wrong with the link: the offerer tries again a little later (twice), the other side waits. */
+  /** Something is wrong with the link: the offerer tries again a little later (twice), the other side waits for that. */
   const troubled = () => {
     if (closed || state === "failed") return;
     if (!options.offerer) {
-      failNow();
+      // The connection stays open: the offerer's restart arrives on it. Give up only after the usual time.
+      if (timer === null) {
+        setState("connecting");
+        watch();
+      }
       return;
     }
     const wait = restartDelay(attempt);
     if (wait === null) {
-      failNow();
+      failNow(true);
       return;
     }
     attempt += 1;
@@ -101,6 +110,7 @@ export function createPeerLink(options: PeerLinkOptions): PeerLink {
 
   async function sendOffer(iceRestart: boolean) {
     try {
+      waitingForAnswer = true;
       await pc.setLocalDescription(await pc.createOffer({ iceRestart }));
       const sdp = pc.localDescription?.sdp;
       if (!closed && sdp)
@@ -128,7 +138,8 @@ export function createPeerLink(options: PeerLinkOptions): PeerLink {
   }
   pc.onicecandidate = (event) => {
     const c = event.candidate;
-    if (closed || !c) return;
+    // An empty address (some browsers send one when gathering ends) is not a message to pass on
+    if (closed || !c || c.candidate === "") return;
     options.send({
       kind: "candidate",
       candidate: c.candidate,
@@ -144,6 +155,7 @@ export function createPeerLink(options: PeerLinkOptions): PeerLink {
     if (closed) return;
     if (pc.connectionState === "connected") {
       stopTimer();
+      attempt = 0;
       setState("connected");
     } else if (
       pc.connectionState === "failed" ||
@@ -169,11 +181,16 @@ export function createPeerLink(options: PeerLinkOptions): PeerLink {
               sdpMid: data.sdpMid,
               sdpMLineIndex: data.sdpMLineIndex,
             };
-            if (!pc.remoteDescription) {
+            if (!pc.remoteDescription || waitingForAnswer) {
               if (queued.length < MAX_QUEUED_CANDIDATES) queued.push(init);
               return;
             }
-            await pc.addIceCandidate(init);
+            try {
+              await pc.addIceCandidate(init);
+            } catch (error) {
+              // One address the browser cannot use is normal (the others may work); it never ends the link
+              console.warn("Voice: a network address was refused:", error);
+            }
             return;
           }
           if (data.type === "offer") {
@@ -189,6 +206,7 @@ export function createPeerLink(options: PeerLinkOptions): PeerLink {
           }
           if (!options.offerer) return;
           await pc.setRemoteDescription({ type: "answer", sdp: data.sdp });
+          waitingForAnswer = false;
           await flushCandidates();
         } catch (error) {
           console.warn("Voice: could not use a setup message:", error);

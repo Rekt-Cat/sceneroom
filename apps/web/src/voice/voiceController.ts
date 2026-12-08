@@ -8,6 +8,7 @@ import { openVoiceSignal } from "./voiceSignal";
 import type { VoiceEngine } from "./voiceEngine";
 import { sendVoiceMark } from "@/collab/activePresence";
 import { resetVoiceState, setVoiceState } from "./voiceStore";
+import { endCallWhenRefused } from "./voiceGuards";
 
 /**
  * The one voice call of this page. `startCollab` sets the target for account sessions and clears it when the online
@@ -126,6 +127,8 @@ export function joinVoice(name: string): void {
 
 export function leaveVoice(): void {
   engine?.leave();
+  // The links are closed now; the test hook must not keep them for the life of the page
+  debugConnections.clear();
 }
 
 export function setVoiceMuted(muted: boolean): void {
@@ -182,4 +185,5 @@ export async function voiceDebug(): Promise<VoiceDebug> {
 // Closing the tab or leaving the page must never leave the microphone on
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", () => leaveVoice());
+  endCallWhenRefused(leaveVoice);
 }
