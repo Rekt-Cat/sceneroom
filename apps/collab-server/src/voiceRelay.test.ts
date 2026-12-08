@@ -462,4 +462,116 @@ describe("voice relay", () => {
     await s.relay.handle(c, DOC, "not json");
     expect(s.logs.filter((l) => l.includes("dropped"))).toHaveLength(2);
   });
+  describe("edge cases from the plan", () => {
+    const offer = (to: string) =>
+      JSON.stringify({
+        t: "voice/signal",
+        to,
+        data: { kind: "description", type: "offer", sdp: SDP },
+      });
+
+    it("closes after 200 malformed messages, and not after 199", async () => {
+      const s = setup();
+      const c = await joined(s, "u1");
+      for (let i = 0; i < VOICE_MAX_DROPS - 1; i++) {
+        await s.relay.handle(c, DOC, "not json");
+      }
+      expect(c.closed).toBeNull();
+      await s.relay.handle(c, DOC, "not json");
+      expect(c.closed?.code).toBe(4429);
+    });
+
+    it("a viewer can join, mute and signal (talking is not editing)", async () => {
+      const s = setup();
+      const a = await joined(s, "u1");
+      const viewer = await joined(s, "u2");
+      expect(viewer.context.role).toBe("viewer");
+      a.sent.length = 0;
+      await s.relay.handle(
+        viewer,
+        DOC,
+        JSON.stringify({ t: "voice/mute", muted: true }),
+      );
+      await s.relay.handle(viewer, DOC, offer("peer-id-1"));
+      expect(a.sent.map((m) => m.t)).toEqual(["voice/mute", "voice/signal"]);
+    });
+
+    it("a signal to a person in another project reaches nobody there", async () => {
+      const s = setup();
+      const a = await joined(s, "u1");
+      const other = fake("u9", "p2");
+      s.relay.opened(other, "project:p2");
+      await s.relay.handle(other, "project:p2", join());
+      other.sent.length = 0;
+      await s.relay.handle(a, DOC, offer("peer-id-2"));
+      expect(other.sent).toEqual([]);
+    });
+
+    it("a signal to someone who opened a connection but has not joined reaches nobody", async () => {
+      const s = setup();
+      const a = await joined(s, "u1");
+      const idle = fake("u2");
+      s.relay.opened(idle, DOC);
+      await s.relay.handle(a, DOC, offer("peer-id-2"));
+      expect(idle.sent).toEqual([]);
+    });
+
+    it("leaving twice tells the others once and does not break the call", async () => {
+      const s = setup();
+      const a = await joined(s, "u1");
+      const b = await joined(s, "u2");
+      a.sent.length = 0;
+      const leave = JSON.stringify({ t: "voice/leave" });
+      await s.relay.handle(b, DOC, leave);
+      await s.relay.handle(b, DOC, leave);
+      b.fireClose();
+      expect(a.sent).toEqual([{ t: "voice/peer-left", id: "peer-id-2" }]);
+      expect(s.relay.size(DOC)).toBe(1);
+    });
+
+    it("a person who left can join again and gets a new id", async () => {
+      const s = setup();
+      await joined(s, "u1");
+      const b = await joined(s, "u2");
+      await s.relay.handle(b, DOC, JSON.stringify({ t: "voice/leave" }));
+      b.sent.length = 0;
+      await s.relay.handle(b, DOC, join("Bob"));
+      expect(b.sent[0]).toMatchObject({ t: "voice/joined", you: "peer-id-3" });
+      expect(s.relay.size(DOC)).toBe(2);
+    });
+
+    it("a second join on the same connection adds nobody", async () => {
+      const s = setup();
+      const a = await joined(s, "u1");
+      await s.relay.handle(a, DOC, join("Ann"));
+      expect(s.relay.size(DOC)).toBe(1);
+    });
+
+    it("messages from a person who left are dropped", async () => {
+      const s = setup();
+      const a = await joined(s, "u1");
+      const b = await joined(s, "u2");
+      await s.relay.handle(b, DOC, JSON.stringify({ t: "voice/leave" }));
+      a.sent.length = 0;
+      await s.relay.handle(b, DOC, offer("peer-id-1"));
+      await s.relay.handle(
+        b,
+        DOC,
+        JSON.stringify({ t: "voice/mute", muted: true }),
+      );
+      expect(a.sent).toEqual([]);
+    });
+
+    it("a refused connection keeps a free place for someone else when the call is full", async () => {
+      const s = setup({ maxPeople: 2 });
+      const a = await joined(s, "u1");
+      await joined(s, "u2");
+      const c = fake("u3");
+      s.relay.opened(c, DOC);
+      await s.relay.handle(c, DOC, join());
+      a.fireClose();
+      await s.relay.handle(c, DOC, join());
+      expect(c.sent.at(-1)).toMatchObject({ t: "voice/joined" });
+    });
+  });
 });

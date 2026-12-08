@@ -17,6 +17,8 @@ import {
   levelDbFromBytes,
 } from "./speaking";
 import { describeMicError, voiceUnavailableReason } from "./micErrors";
+import { parseVoiceClientMessage } from "@sceneroom/shared";
+import { cleanName } from "../collab/presence";
 import { INITIAL_VOICE_STATE } from "./voiceEngine";
 import { resetVoiceState, setVoiceState, useVoiceStore } from "./voiceStore";
 
@@ -182,5 +184,25 @@ describe("voiceStore", () => {
     expect(useVoiceStore.getState().phase).toBe("in-call");
     resetVoiceState();
     expect(useVoiceStore.getState()).toMatchObject(INITIAL_VOICE_STATE);
+  });
+});
+
+describe("long names", () => {
+  it("any name the page sends is cut so the server accepts the join", () => {
+    const typed = [
+      "x".repeat(31),
+      "y".repeat(500),
+      "a".repeat(29) + "   b",
+      "  \t " + "z".repeat(40),
+      "\u{1F600}".repeat(40),
+    ];
+    for (const raw of typed) {
+      const name = cleanName(raw);
+      expect(name, raw.slice(0, 10)).not.toBeNull();
+      const parsed = parseVoiceClientMessage(
+        JSON.stringify({ t: "voice/join", name }),
+      );
+      expect(parsed.ok, raw.slice(0, 10)).toBe(true);
+    }
   });
 });

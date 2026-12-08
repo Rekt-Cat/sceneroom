@@ -334,4 +334,105 @@ describe("voice session", () => {
     old.onLost("late");
     expect(s.engine.getState().phase).toBe("off");
   });
+  it("maps every microphone error to a message and retries only when over-constrained", async () => {
+    const cases: [string, RegExp][] = [
+      ["NotAllowedError", /blocked/],
+      ["SecurityError", /blocked/],
+      ["NotFoundError", /No microphone/],
+      ["NotReadableError", /in use/],
+      ["SomethingNew", /could not be opened/],
+    ];
+    for (const [name, message] of cases) {
+      let asked = 0;
+      const s = setup({
+        getMicrophone: async () => {
+          asked += 1;
+          throw { name };
+        },
+      });
+      await s.engine.join("Ann");
+      expect(s.engine.getState().phase, name).toBe("ended");
+      expect(s.engine.getState().notice, name).toMatch(message);
+      expect(asked, name).toBe(1);
+      expect(s.sent, name).toEqual([]);
+    }
+  });
+
+  it("when plain audio also fails, shows that error and stops after two tries", async () => {
+    const calls: MediaStreamConstraints[] = [];
+    const s = setup({
+      getMicrophone: async (c) => {
+        calls.push(c);
+        throw {
+          name: calls.length === 1 ? "OverconstrainedError" : "NotAllowedError",
+        };
+      },
+    });
+    await s.engine.join("Ann");
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toEqual({ audio: true });
+    expect(s.engine.getState().phase).toBe("ended");
+    expect(s.engine.getState().notice).toMatch(/blocked/);
+    expect(s.sent).toEqual([]);
+  });
+
+  it("pressing Join while already in the call does not open the microphone or join again", async () => {
+    let asked = 0;
+    const s = setup({
+      getMicrophone: async () => {
+        asked += 1;
+        return {
+          getTracks: () => [],
+          getAudioTracks: () => [],
+        } as unknown as MediaStream;
+      },
+    });
+    await s.engine.join("Ann");
+    s.signal().onReady();
+    s.server(joinedMsg([]));
+    await s.engine.join("Ann");
+    expect(asked).toBe(1);
+    const joins = s.sent.filter((m) => (m as { t: string }).t === "voice/join");
+    expect(joins).toHaveLength(1);
+  });
+
+  it("a full call ends with a notice, stops the microphone and starts no link", async () => {
+    const s = setup();
+    await s.engine.join("Ann");
+    s.signal().onReady();
+    s.server({ t: "voice/refused", reason: "full" });
+    expect(s.engine.getState().phase).toBe("ended");
+    expect(s.engine.getState().notice).toMatch(/full/i);
+    expect(s.track.stopped).toBe(true);
+    expect(s.links).toHaveLength(0);
+  });
+
+  it("the same person in a second tab is told so and the microphone stops", async () => {
+    const s = setup();
+    await s.engine.join("Ann");
+    s.signal().onReady();
+    s.server({ t: "voice/refused", reason: "already-in-call" });
+    expect(s.engine.getState().phase).toBe("ended");
+    expect(s.engine.getState().notice).toMatch(/another tab/);
+    expect(s.track.stopped).toBe(true);
+  });
+
+  it("blocked playback is flagged, and turning sound on asks the sound to play again", async () => {
+    let blocked: () => void = () => undefined;
+    let resumed = 0;
+    const s = setup({
+      playRemote: (_stream, onBlocked) => {
+        blocked = onBlocked;
+        return { stop: () => undefined, resume: () => void (resumed += 1) };
+      },
+    });
+    await s.engine.join("Ann");
+    s.signal().onReady();
+    s.server(joinedMsg([bob]));
+    s.links[0]!.options.onRemoteStream({} as MediaStream);
+    blocked();
+    expect(s.engine.getState().soundBlocked).toBe(true);
+    s.engine.resumeSound();
+    expect(resumed).toBe(1);
+  });
 });
