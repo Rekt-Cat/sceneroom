@@ -1,6 +1,7 @@
 import type { VoiceSignalData } from "@sceneroom/shared";
 import type { LinkState } from "./voiceEngine";
-import { LINK_TIMEOUT_MS, MAX_QUEUED_CANDIDATES, restartDelay } from "./mesh";
+import { MAX_QUEUED_CANDIDATES } from "./mesh";
+import { createHealth, type Health, type Timers } from "./linkHealth";
 
 /** The parts of RTCPeerConnection used here, so tests can use a fake. */
 export type PeerConnectionLike = Pick<
@@ -42,96 +43,117 @@ export type PeerLink = {
   close: () => void;
 };
 
-/** One audio link to one other person. Only audio is added, so the setup text never contains video. */
-export function createPeerLink(options: PeerLinkOptions): PeerLink {
-  const setTimer = options.setTimer ?? ((cb, ms) => setTimeout(cb, ms));
-  const clearTimer =
-    options.clearTimer ??
-    ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
-  const pc = options.createConnection();
-  let closed = false;
-  let state: LinkState = "connecting";
-  let attempt = 0;
-  let timer: unknown = null;
+type Negotiation = {
+  sendOffer: (iceRestart: boolean) => Promise<void>;
+  handleSignal: (data: VoiceSignalData) => void;
+  forgetQueue: () => void;
+};
+
+/** The setup messages (offer, answer, network addresses) for one link. */
+function createNegotiation(
+  options: PeerLinkOptions,
+  pc: PeerConnectionLike,
+  health: Health,
+): Negotiation {
   let queued: RTCIceCandidateInit[] = [];
   /** The offerer has sent an offer and not yet had the answer: addresses that arrive now belong to the new offer. */
   let waitingForAnswer = false;
-
-  const setState = (next: LinkState) => {
-    if (closed || state === next || state === "failed") return;
-    state = next;
-    options.onState(next);
-  };
-  const stopTimer = () => {
-    if (timer !== null) clearTimer(timer);
-    timer = null;
-  };
-  /** The link is lost. The offerer closes the connection (it has no more tries); the other side leaves it for `close`. */
-  const failNow = (closeConnection: boolean) => {
-    stopTimer();
-    setState("failed");
-    if (closeConnection) pc.close();
-  };
-  const watch = () => {
-    stopTimer();
-    timer = setTimer(() => {
-      timer = null;
-      if (closed || state === "connected") return;
-      if (options.offerer) troubled();
-      else failNow(false);
-    }, LINK_TIMEOUT_MS);
-  };
-  /** Something is wrong with the link: the offerer tries again a little later (twice), the other side waits for that. */
-  const troubled = () => {
-    if (closed || state === "failed") return;
-    if (!options.offerer) {
-      // The connection stays open: the offerer's restart arrives on it. Give up only after the usual time.
-      if (timer === null) {
-        setState("connecting");
-        watch();
-      }
-      return;
-    }
-    const wait = restartDelay(attempt);
-    if (wait === null) {
-      failNow(true);
-      return;
-    }
-    attempt += 1;
-    stopTimer();
-    timer = setTimer(() => {
-      timer = null;
-      if (closed) return;
-      setState("connecting");
-      watch();
-      void sendOffer(true);
-    }, wait);
-  };
 
   async function sendOffer(iceRestart: boolean) {
     try {
       waitingForAnswer = true;
       await pc.setLocalDescription(await pc.createOffer({ iceRestart }));
       const sdp = pc.localDescription?.sdp;
-      if (!closed && sdp)
+      if (!health.isClosed() && sdp)
         options.send({ kind: "description", type: "offer", sdp });
     } catch (error) {
       console.warn("Voice: could not make an offer:", error);
-      troubled();
+      health.troubled();
+    }
+  }
+
+  /** One address the browser cannot use is normal (the others may work); it never ends the link. */
+  async function addCandidate(init: RTCIceCandidateInit) {
+    try {
+      await pc.addIceCandidate(init);
+    } catch (error) {
+      console.warn("Voice: a network address was refused:", error);
     }
   }
 
   async function flushCandidates() {
     const todo = queued;
     queued = [];
-    for (const candidate of todo) {
-      try {
-        await pc.addIceCandidate(candidate);
-      } catch (error) {
-        console.warn("Voice: a network address was refused:", error);
-      }
+    for (const candidate of todo) await addCandidate(candidate);
+  }
+
+  async function handleCandidate(
+    data: VoiceSignalData & { kind: "candidate" },
+  ) {
+    const init: RTCIceCandidateInit = {
+      candidate: data.candidate,
+      sdpMid: data.sdpMid,
+      sdpMLineIndex: data.sdpMLineIndex,
+    };
+    if (!pc.remoteDescription || waitingForAnswer) {
+      if (queued.length < MAX_QUEUED_CANDIDATES) queued.push(init);
+      return;
+    }
+    await addCandidate(init);
+  }
+
+  async function handleOffer(sdp: string) {
+    await pc.setRemoteDescription({ type: "offer", sdp });
+    await flushCandidates();
+    await pc.setLocalDescription(await pc.createAnswer());
+    const answer = pc.localDescription?.sdp;
+    if (!health.isClosed() && answer)
+      options.send({ kind: "description", type: "answer", sdp: answer });
+  }
+
+  async function handle(data: VoiceSignalData) {
+    if (data.kind === "candidate") return handleCandidate(data);
+    // Only the later joiner offers: an offer sent to the offerer is not expected, nor an answer to the other side
+    if (data.type === "offer") {
+      if (!options.offerer) await handleOffer(data.sdp);
+    } else if (options.offerer) {
+      await pc.setRemoteDescription({ type: "answer", sdp: data.sdp });
+      waitingForAnswer = false;
+      await flushCandidates();
     }
   }
+
+  return {
+    sendOffer,
+    forgetQueue: () => {
+      queued = [];
+    },
+    handleSignal(data) {
+      if (health.isClosed()) return;
+      handle(data).catch((error: unknown) => {
+        console.warn("Voice: could not use a setup message:", error);
+        health.troubled();
+      });
+    },
+  };
+}
+
+/** One audio link to one other person. Only audio is added, so the setup text never contains video. */
+export function createPeerLink(options: PeerLinkOptions): PeerLink {
+  const timers: Timers = {
+    setTimer: options.setTimer ?? ((cb, ms) => setTimeout(cb, ms)),
+    clearTimer:
+      options.clearTimer ??
+      ((h) => clearTimeout(h as ReturnType<typeof setTimeout>)),
+  };
+  const pc = options.createConnection();
+  const health = createHealth(
+    options,
+    pc,
+    timers,
+    () => void negotiation.sendOffer(true),
+  );
+  const negotiation = createNegotiation(options, pc, health);
 
   for (const track of options.localStream.getAudioTracks()) {
     pc.addTrack(track, options.localStream);
@@ -139,7 +161,7 @@ export function createPeerLink(options: PeerLinkOptions): PeerLink {
   pc.onicecandidate = (event) => {
     const c = event.candidate;
     // An empty address (some browsers send one when gathering ends) is not a message to pass on
-    if (closed || !c || c.candidate === "") return;
+    if (health.isClosed() || !c || c.candidate === "") return;
     options.send({
       kind: "candidate",
       candidate: c.candidate,
@@ -149,76 +171,29 @@ export function createPeerLink(options: PeerLinkOptions): PeerLink {
   };
   pc.ontrack = (event) => {
     const stream = event.streams[0];
-    if (!closed && stream) options.onRemoteStream(stream);
+    if (!health.isClosed() && stream) options.onRemoteStream(stream);
   };
   pc.onconnectionstatechange = () => {
-    if (closed) return;
-    if (pc.connectionState === "connected") {
-      stopTimer();
-      attempt = 0;
-      setState("connected");
-    } else if (
+    if (health.isClosed()) return;
+    if (pc.connectionState === "connected") health.connected();
+    else if (
       pc.connectionState === "failed" ||
       pc.connectionState === "disconnected"
-    ) {
-      troubled();
-    }
+    )
+      health.troubled();
   };
 
   return {
     start() {
-      if (closed) return;
-      watch();
-      if (options.offerer) void sendOffer(false);
+      if (health.isClosed()) return;
+      health.watch();
+      if (options.offerer) void negotiation.sendOffer(false);
     },
-    handleSignal(data) {
-      if (closed) return;
-      void (async () => {
-        try {
-          if (data.kind === "candidate") {
-            const init: RTCIceCandidateInit = {
-              candidate: data.candidate,
-              sdpMid: data.sdpMid,
-              sdpMLineIndex: data.sdpMLineIndex,
-            };
-            if (!pc.remoteDescription || waitingForAnswer) {
-              if (queued.length < MAX_QUEUED_CANDIDATES) queued.push(init);
-              return;
-            }
-            try {
-              await pc.addIceCandidate(init);
-            } catch (error) {
-              // One address the browser cannot use is normal (the others may work); it never ends the link
-              console.warn("Voice: a network address was refused:", error);
-            }
-            return;
-          }
-          if (data.type === "offer") {
-            // Only the later joiner offers; an offer sent to it is not expected
-            if (options.offerer) return;
-            await pc.setRemoteDescription({ type: "offer", sdp: data.sdp });
-            await flushCandidates();
-            await pc.setLocalDescription(await pc.createAnswer());
-            const sdp = pc.localDescription?.sdp;
-            if (!closed && sdp)
-              options.send({ kind: "description", type: "answer", sdp });
-            return;
-          }
-          if (!options.offerer) return;
-          await pc.setRemoteDescription({ type: "answer", sdp: data.sdp });
-          waitingForAnswer = false;
-          await flushCandidates();
-        } catch (error) {
-          console.warn("Voice: could not use a setup message:", error);
-          troubled();
-        }
-      })();
-    },
+    handleSignal: negotiation.handleSignal,
     close() {
-      if (closed) return;
-      closed = true;
-      stopTimer();
-      queued = [];
+      if (health.isClosed()) return;
+      health.close();
+      negotiation.forgetQueue();
       pc.onicecandidate = null;
       pc.ontrack = null;
       pc.onconnectionstatechange = null;
