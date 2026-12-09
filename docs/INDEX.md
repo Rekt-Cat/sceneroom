@@ -83,18 +83,24 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 108: 6. Not verified: check by hand
   - 123: 7. Known limits and follow-ups
 
+## docs/dev/DELTAS.md (9 lines)
+
+- 1: Deltas
+
 ## docs/dev/FOLLOW-UPS.md (17 lines)
 
 - 1: Follow-ups
 
-## docs/dev/HANDOFF.md (80 lines)
+## docs/dev/HANDOFF.md (45 lines)
 
 - 1: Handoff: voice calls (branch `feat/voice-call`)
-  - 10: Where we are
-  - 44: Next
-  - 54: Open points to settle with the owner
-  - 66: Rules to keep
-  - 76: Not verified yet
+  - 10: Next step
+  - 16: State
+  - 22: Decisions
+  - 27: Gotchas
+  - 32: Check commands
+  - 36: Open questions
+  - 42: Read first
 
 ## docs/dev/LEAKED-SECRET.md (39 lines)
 
@@ -114,6 +120,10 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 56: 5. Messages to people
   - 61: 6. Secrets, confidential data and supply chain
   - 74: How to check
+
+## docs/dev/SESSIONS.md (7 lines)
+
+- 1: Sessions
 
 ## docs/dev/SETUP-ACCOUNTS.md (72 lines)
 
@@ -207,7 +217,7 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
 
 - 1: Lessons
 
-## docs/overview/DECISIONS.md (1313 lines)
+## docs/overview/DECISIONS.md (1326 lines)
 
 - 1: Decisions
   - 5: 2026-11-11: Node 24 LTS, not Node 23
@@ -340,6 +350,7 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 1274: 2026-12-02: Secret scan, Git rules and CI hardening (branch `chore/harden-secrets-and-ci`)
   - 1284: 2026-12-03: Account and login browser tests in GitHub CI
   - 1293: 2026-12-08: Voice calls between members (branch `feat/voice-call`)
+  - 1315: 2026-12-09: How long the answering side of a voice link waits (branch `feat/voice-call`)
 
 ## docs/overview/LEARNING-ROADMAP.md (435 lines)
 
