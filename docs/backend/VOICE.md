@@ -36,13 +36,16 @@ directly** (a "mesh"), and the game server only introduces them and does not car
 5. **Sound.** When a link is up, audio (Opus, about 30 to 50 kbit/s per stream: an estimate, not measured) goes straight from
    browser to browser. It never touches our servers, so it costs us no bandwidth.
 6. **Mute** sets `track.enabled = false` on the microphone track (no new negotiation) and tells the others so their list says
-   "muted". **Leave**, closing the tab, losing the connection, or the project going offline stops every track and timer.
+   "muted". **Leave**, closing the tab, losing the connection, the project going offline, or the server refusing this person (removed, or the link no longer works)
+   stops every track and timer, even when the panel is no longer shown.
 
 **No TURN.** A TURN server would carry the audio when two browsers cannot reach each other (strict company networks). That
 would send people's audio through a server we pay for, so it is **not** used, and a `turn:` address in the setting is
 refused. On such a network a link fails and the list says "could not connect to <name>. Your network or theirs may block
 direct audio." A link fails on ICE `failed` or after 20 s without connecting; the person who offered retries twice (after
-2 s, then 6 s) and then stops.
+2 s, then 6 s) and then stops. The other side waits 30 s after each offer from the offerer before it shows the link as failed, so it is still
+there for the second retry; only the first three offers start that wait again, so a peer that keeps sending offers cannot
+hold a link on "connecting". A failed link stays failed.
 
 **Why a mesh has a limit.** With N people each browser uploads N-1 streams and there are N(N-1)/2 links: 6 people is 5
 uploads each and 15 links. A media server (LiveKit and similar) carries one upload per person, so it is the later route for
@@ -50,15 +53,15 @@ bigger calls; the browser code is behind a small interface (`voiceEngine.ts`) so
 
 ## 3. Where the code is
 
-| Part                                | Files                                                                                                                                                                 |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Messages (Zod, browser-safe)        | `packages/shared/src/voiceMessages.ts`                                                                                                                                |
-| Server relay and its limits         | `apps/collab-server/src/voiceRelay.ts`, wired in `createServer.ts` (hooks `connected` and `onStateless`), setting in `config.ts`                                      |
-| Membership re-check (see section 4) | `apps/collab-server/src/memberLookup.ts`                                                                                                                              |
-| Pure browser logic (Vitest)         | `apps/web/src/voice/`: `voiceEngine` (interface), `voiceConfig` (STUN setting), `mesh` (who offers, retry waits), `speaking`, `micErrors`, `voiceStore`, `voiceMarks` |
-| Browser glue (browser tests)        | `voiceSignal` (the connection), `peerLink` (one RTCPeerConnection per person), `voiceSession` (microphone, audio elements, speaking timer), `voiceController`         |
-| Screen                              | `components/viewport/VoiceControls.tsx` (top bar), `PresenceBar.tsx` (speaking ring, headset)                                                                         |
-| Tests                               | Vitest in each package; `apps/web/e2e/voice.spec.ts` (two windows, fake microphone)                                                                                   |
+| Part                                | Files                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Messages (Zod, browser-safe)        | `packages/shared/src/voiceMessages.ts`                                                                                                                                                                                                                                                                                                                                        |
+| Server relay and its limits         | `apps/collab-server/src/voiceRelay.ts` (types in `voiceRelayTypes.ts`, join checks in `voiceAdmit.ts` and `voiceMembership.ts`, sending in `voiceSender.ts`, rate limit in `tokenBucket.ts`), wired in `createServer.ts` (hooks `connected` and `onStateless`), setting in `config.ts`                                                                                        |
+| Membership re-check (see section 4) | `apps/collab-server/src/memberLookup.ts`                                                                                                                                                                                                                                                                                                                                      |
+| Pure browser logic (Vitest)         | `apps/web/src/voice/`: `voiceEngine` (interface), `voiceConfig` (STUN setting), `mesh` (who offers, retry waits), `speaking`, `micErrors` (error lookup table), `voiceGuards`, `voiceStore`, `voiceMarks`                                                                                                                                                                     |
+| Browser glue (browser tests)        | `voiceSignal` (the connection), `peerLink` (negotiation, one RTCPeerConnection per person), `linkHealth` (give-up and restart timers; the answering side waits 30 s, longer than the offerer's slowest retry gap), `voiceSession` (the engine only), `sessionParts` (state store, peer links, speaking timer, microphone, message handler), `sessionTypes`, `voiceController` |
+| Screen                              | `components/viewport/VoiceControls.tsx` (the button and the announcement), `VoicePanel.tsx` (privacy text, join and call sections), `PresenceBar.tsx` (speaking ring, headset)                                                                                                                                                                                                |
+| Tests                               | Vitest in each package; `apps/web/e2e/voice.spec.ts` (two windows, fake microphone)                                                                                                                                                                                                                                                                                           |
 
 The speaking ring travels in the existing presence record (an optional `voice` field, read with Zod, never saved).
 
