@@ -284,6 +284,60 @@ describe("peer link", () => {
     expect(s.pc.closed).toBe(false);
   });
 
+  it("the answering side outlasts the offerer's slowest gap, a failure reported just before its first restart", async () => {
+    const clock = makeClock();
+    const s = setup(false, clock);
+    s.link.start();
+    s.link.handleSignal({ kind: "description", type: "offer", sdp: SDP });
+    await flush();
+    // Timeout at LINK_TIMEOUT_MS plans the first restart; a failure just before it swaps in the second, longer wait
+    const worstGap =
+      LINK_TIMEOUT_MS + RESTART_WAITS_MS.reduce((sum, wait) => sum + wait, 0);
+    expect(ANSWERER_WAIT_MS).toBeGreaterThan(worstGap);
+    clock.advanceTo(worstGap);
+    expect(s.states).not.toContain("failed");
+  });
+
+  it("an offer that arrives while connected does not stop the link from showing trouble", async () => {
+    const clock = makeClock();
+    const s = setup(false, clock);
+    s.link.start();
+    s.pc.connectionState = "connected";
+    s.pc.onconnectionstatechange?.();
+    s.link.handleSignal({ kind: "description", type: "offer", sdp: SDP });
+    await flush();
+    s.pc.connectionState = "disconnected";
+    s.pc.onconnectionstatechange?.();
+    expect(s.states).toEqual(["connected", "connecting"]);
+    clock.advanceTo(ANSWERER_WAIT_MS);
+    expect(s.states).toEqual(["connected", "connecting", "failed"]);
+  });
+
+  it("a link that recovers gets its full number of restart offers again", async () => {
+    const clock = makeClock();
+    const s = setup(false, clock);
+    s.link.start();
+    const honoured = RESTART_WAITS_MS.length + 1;
+    const step = ANSWERER_WAIT_MS - 1_000;
+    let start = 0;
+    for (let round = 0; round < 2; round += 1) {
+      for (let i = 1; i <= honoured; i += 1) {
+        clock.advanceTo(start + i * step);
+        expect(s.states).not.toContain("failed");
+        s.link.handleSignal({ kind: "description", type: "offer", sdp: SDP });
+        await flush();
+      }
+      s.pc.connectionState = "connected";
+      s.pc.onconnectionstatechange?.();
+      // The link breaks again: the wait starts from here
+      start += honoured * step;
+      clock.advanceTo(start);
+      s.pc.connectionState = "disconnected";
+      s.pc.onconnectionstatechange?.();
+    }
+    expect(s.states).not.toContain("failed");
+  });
+
   it("one network address that cannot be used does not end the link", async () => {
     for (const offerer of [true, false]) {
       const s = setup(offerer);

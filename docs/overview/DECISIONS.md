@@ -1311,3 +1311,16 @@ Also learned: a test that clicks a button before the last change was stored race
   join a call. If `DATABASE_URL` is not set (SQLite runs, the browser tests) the check is off.
 - **Found by the browser test:** the Voice button showed for a person the server had refused; it is now hidden when the link is refused.
 - **Not verified:** real audio, other networks and browsers (checklist in `docs/backend/VOICE.md`).
+
+## 2026-12-09: How long the answering side of a voice link waits (branch `feat/voice-call`)
+
+- **Problem found in review:** the person who joins later offers and retries a broken link twice (after 2 s and 6 s, each with
+  a 20 s wait). The person already there answers and gave up after one 20 s wait, so it showed "could not connect" while the
+  offerer was still trying.
+- **Chosen:** the answering side waits `ANSWERER_WAIT_MS` = 20 s + 2 s + 6 s + 4 s (32 s) after each offer from the offerer. Only the
+  first three offers (`MAX_OFFER_REARMS`: the first offer and the two restarts) start the wait again, so a peer that keeps
+  sending offers cannot hold a link on "connecting". A failed link stays failed.
+- **Rejected:** starting a plain 20 s wait again at each offer (first attempt): the offerer's next restart can come 28 s after its
+  last offer (a failure reported just before the first restart replaces its 2 s wait with the 6 s one), so the answering side still gave up early. A first version used 20 s + 6 s + 4 s (30 s); review showed the real worst gap is 28 s, so the margin was 2 s, and the wait is now worked out from the sum of both restart waits. Also rejected: letting a failed link go back to connected (more
+  states to show and test; the case is rare).
+- **How it was checked:** clock-driven tests in `peerLink.test.ts`, each run against the matching broken version.
