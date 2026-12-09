@@ -9,7 +9,7 @@ const TIMEOUT_MS = 3000;
  * They reconnect at once and are refused if they are no longer allowed (their token is asked for again).
  *
  * Best effort: the change in the database has already been made and is what decides, so a failure here is only logged.
- * Without `COLLAB_ADMIN_URL` nothing is sent, and the person is cut off at their next connect instead. Never throws.
+ * Without `COLLAB_ADMIN_URL` (or when the call fails) nothing reaches the server, and the person is cut off only when their connection next opens and the collab server's remembered membership answer (a few seconds, see `MEMBER_CACHE_MS`) has run out. Never throws.
  */
 export async function disconnectFromCollab(
   env: Pick<AccountsEnv, "COLLAB_SECRET" | "COLLAB_ADMIN_URL">,

@@ -1,21 +1,28 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
-import { Server, type Connection } from "@hocuspocus/server";
+import { randomUUID } from "node:crypto";
+import { Server } from "@hocuspocus/server";
 import * as Y from "yjs";
-import { readSceneFromDoc } from "@sceneroom/shared";
+import {
+  readSceneFromDoc,
+  TOO_MANY_CONNECTIONS_REASON,
+} from "@sceneroom/shared";
 import { parseDocumentName } from "./documentName";
 import { handleAdminRequest } from "./adminRoutes";
 import { handleFileRequest } from "./fileRoutes";
 import { handleHealthRequest } from "./healthRoute";
 import type { FileStore } from "./fileStore";
 import type { OwnerStore } from "./ownerStore";
-import { handleShareRequest } from "./shareRoutes";
+import { handleShareRequest, refuseSharing } from "./shareRoutes";
 import { verifyLinkToken, type LinkRole } from "@sceneroom/link-token";
 import type { Logger } from "./logger";
+import { createConnectionCap } from "./connectionCap";
 import { cachedMemberLookup, type MemberLookup } from "./memberLookup";
+import { originAllowed, printableOrigin } from "./originCheck";
 import type { DocumentStore } from "./store";
-import { createVoiceRelay, type VoiceConnection } from "./voiceRelay";
+import type { ConnectionContext } from "./connectionContext";
+import { toVoiceConnection } from "./voiceAdapter";
+import { createVoiceRelay } from "./voiceRelay";
 
-/** How long the file routes remember who is a member (seconds of delay before a removal is felt there). */
+/** How long the file routes and the connect check remember who is a member (ms of delay before a removal is felt there). */
 const MEMBER_CACHE_MS = 5000;
 
 export type CollabServerOptions = {
@@ -38,16 +45,22 @@ export type CollabServerOptions = {
   maxFileBytes: number;
   /** The most bytes all the files of one project may take together. */
   maxProjectFileBytes: number;
-  /** Web pages from these origins may call the file routes (CORS). */
+  /** Web pages from these origins may call the file routes (CORS) and open a connection (a request without one is refused). */
   allowedOrigins: readonly string[];
   /** Whether the share-link routes of stage A exist (default true). False: `/share/...` answers 404. */
   linkSharing?: boolean;
   /**
-   * Who is a member now. When set, a token that names a person is checked against it at every connect and file request, so a
-   * removed member is refused and a demoted one is read-only even with a token that has not run out. Tokens of share links
-   * (no person) are not affected. Left out when the server has no accounts database.
+   * Who is a member now. When set, a token that names a person is checked against it when a connection opens and at every
+   * file request, so a removed member is refused and a demoted one is read-only even with a token that has not run out.
+   * The answer is remembered for `MEMBER_CACHE_MS`; the app's disconnect call (removal, role change, project deletion)
+   * drops it at once, so only a change made without that call is felt up to that long later. Tokens of share links (no
+   * person) are not affected. Left out when the server has no accounts database.
    */
   members?: MemberLookup;
+  /** The most connections one signed-in person may hold at once (default 10). */
+  maxConnectionsPerUser?: number;
+  /** The clock of the connection limit, in ms. For tests. */
+  connectionClock?: () => number;
   /** The most people in one voice call (default 6). */
   voiceMaxPeople?: number;
   /** Save a document this long after its last change (ms), and at the latest this long after the first. */
@@ -55,48 +68,13 @@ export type CollabServerOptions = {
   maxDebounceMs?: number;
 };
 
-/** What the server remembers about a connection, from the moment its token was checked. */
-/** `/share/...` when link sharing is switched off: not found (and nothing else is touched). */
-function refuseSharing(
-  request: IncomingMessage,
-  response: ServerResponse,
-): boolean {
-  const path = new URL(request.url ?? "/", "http://localhost").pathname;
-  if (!path.startsWith("/share/")) return false;
-  response.writeHead(404, {
-    "Content-Type": "application/json; charset=utf-8",
+/** The refusal for a person at the limit; its `reason` reaches the browser, which shows its own message. */
+function tooManyConnections(logger: Logger, documentName: string): Error {
+  logger.warn(`refused ${documentName}: too many connections`);
+  return Object.assign(new Error("Too many connections"), {
+    reason: TOO_MANY_CONNECTIONS_REASON,
   });
-  response.end(
-    JSON.stringify({ error: "Link sharing is switched off on this server." }),
-  );
-  return true;
 }
-
-/** One adapter per Hocuspocus connection, so the relay's per-connection memory (a WeakMap) finds it again. */
-const voiceAdapters = new WeakMap<Connection, VoiceConnection>();
-function toVoiceConnection(connection: Connection): VoiceConnection {
-  let adapter = voiceAdapters.get(connection);
-  if (!adapter) {
-    const context = connection.context as ConnectionContext;
-    adapter = {
-      context,
-      send: (payload) => connection.sendStateless(payload),
-      onClose: (callback) => {
-        connection.onClose(() => callback());
-      },
-      close: (code, reason) => connection.webSocket.close(code, reason),
-    };
-    voiceAdapters.set(connection, adapter);
-  }
-  return adapter;
-}
-
-export type ConnectionContext = {
-  projectId: string;
-  role: LinkRole;
-  /** Who the token was made for (tokens from accounts only), so that person can be disconnected. */
-  userId?: string;
-};
 
 /**
  * Builds the collab server (not started yet; call `listen`). The rules, all enforced here and never left to the client:
@@ -116,6 +94,13 @@ export function createCollabServer(options: CollabServerOptions) {
     ...(options.voiceMaxPeople ? { maxPeople: options.voiceMaxPeople } : {}),
     ...(options.members ? { members: options.members } : {}),
   });
+  const cachedMembers = options.members
+    ? cachedMemberLookup(options.members, MEMBER_CACHE_MS)
+    : undefined;
+  const cap = createConnectionCap(
+    options.maxConnectionsPerUser ?? 10,
+    options.connectionClock,
+  );
   const server = new Server({
     port: options.port,
     address: options.host,
@@ -125,6 +110,20 @@ export function createCollabServer(options: CollabServerOptions) {
     maxDebounce: options.maxDebounceMs ?? 10_000,
     // Applies before anyone has logged in, so a stranger cannot make the server buffer a huge message
     websocketOptions: { maxPayload: options.maxMessageBytes },
+
+    // The only moment the server sees the page address of a browser connection: refuse other websites here
+    async onUpgrade({ request, socket }) {
+      const origin = request.headers.origin;
+      if (originAllowed(origin, options.allowedOrigins)) return;
+      logger.warn(`refused connection: web address ${printableOrigin(origin)}`);
+      // Send the answer, then close once it has gone out (closing at once can drop it)
+      socket.end(
+        "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
+        () => socket.destroy(),
+      );
+      // Hocuspocus stops the upgrade when a hook rejects, and ignores a rejection that carries no error
+      return Promise.reject();
+    },
 
     async onAuthenticate({
       documentName,
@@ -150,10 +149,13 @@ export function createCollabServer(options: CollabServerOptions) {
         throw new Error("Not allowed");
       }
       let role = check.role;
-      if (check.userId && options.members) {
+      // Cheap check first: a person who is at the limit does not cost a database question
+      if (check.userId && cap.isFull(check.userId))
+        throw tooManyConnections(logger, documentName);
+      if (check.userId && cachedMembers) {
         let current: LinkRole | null;
         try {
-          current = await options.members.roleOf(check.projectId, check.userId);
+          current = await cachedMembers.roleOf(check.projectId, check.userId);
         } catch (error) {
           // Cannot tell, so do not let them in
           logger.error(
@@ -167,20 +169,33 @@ export function createCollabServer(options: CollabServerOptions) {
         }
         role = current;
       }
+
+      // The place is reserved in the same step as the check, so connections that arrive together cannot all pass
+      const connectionId = randomUUID();
+      if (check.userId && !cap.tryReserve(check.userId, connectionId)) {
+        throw tooManyConnections(logger, documentName);
+      }
       // A project document carries voice messages only and is never written, whatever the role
       if (role === "viewer" || name.kind === "project")
         connectionConfig.readOnly = true;
       return {
         projectId: check.projectId,
         role,
-        ...(check.userId ? { userId: check.userId } : {}),
+        ...(check.userId ? { userId: check.userId, connectionId } : {}),
       };
     },
 
     // Voice calls use the project document's connection for small messages only (see voiceRelay.ts)
-    async connected({ connection, documentName }) {
+    async connected({ connection, documentName, context }) {
+      const { userId, connectionId } = context as Partial<ConnectionContext>;
+      if (userId && connectionId) cap.confirm(userId, connectionId);
       if (parseDocumentName(documentName)?.kind !== "project") return;
       voice.opened(toVoiceConnection(connection), documentName);
+    },
+
+    async onDisconnect({ context }) {
+      const { userId, connectionId } = context as Partial<ConnectionContext>;
+      if (userId && connectionId) cap.remove(userId, connectionId);
     },
 
     async onStateless({ connection, documentName, payload }) {
@@ -216,9 +231,6 @@ export function createCollabServer(options: CollabServerOptions) {
   const hocuspocusHandler = server.requestHandler;
   const generationOf = (projectId: string) =>
     options.owners.generation(projectId);
-  const fileMembers = options.members
-    ? cachedMemberLookup(options.members, MEMBER_CACHE_MS)
-    : undefined;
   /**
    * Closes the connections of a project (one person's when `userId` is given, else everybody's) and returns how many.
    * Closing the socket (not only resetting the document) makes the browser connect again from the start, so its token is
@@ -226,6 +238,10 @@ export function createCollabServer(options: CollabServerOptions) {
    */
   const closeConnections = (projectId: string, userId: string | null) => {
     let closed = 0;
+    // A removed person (or anyone, when the project was deleted or its links cancelled) must not get back in on a
+    // remembered answer
+    if (userId !== null) cachedMembers?.forget(projectId, userId);
+    else cachedMembers?.forgetProject(projectId);
     for (const [name, document] of [...server.hocuspocus.documents]) {
       if (parseDocumentName(name)?.projectId !== projectId) continue;
       for (const connection of [...document.connections.keys()]) {
@@ -267,7 +283,7 @@ export function createCollabServer(options: CollabServerOptions) {
           maxProjectBytes: options.maxProjectFileBytes,
           allowedOrigins: options.allowedOrigins,
           generationOf,
-          ...(fileMembers ? { members: fileMembers } : {}),
+          ...(cachedMembers ? { members: cachedMembers } : {}),
         })) ||
         (await handleAdminRequest(request, response, {
           secret: options.secret,

@@ -15,6 +15,7 @@ import { createLinkToken, type LinkRole } from "@sceneroom/link-token";
 import type { Logger } from "./logger";
 import { MemoryFileStore } from "./fileStore";
 import { MemoryStore } from "./store";
+import { TEST_ORIGIN, connectionTo } from "./testSocket";
 
 const SECRET = "a-test-secret-that-is-long-enough-123";
 const PROJECT = "proj1";
@@ -85,7 +86,7 @@ describe("collab server", () => {
       files: new MemoryFileStore(),
       maxFileBytes: 1_048_576,
       maxProjectFileBytes: 10_485_760,
-      allowedOrigins: [],
+      allowedOrigins: [TEST_ORIGIN],
       debounceMs: 20,
       maxDebounceMs: 100,
       ...overrides,
@@ -104,7 +105,7 @@ describe("collab server", () => {
     let failure: string | null = null;
     let closed = false;
     const provider = new HocuspocusProvider({
-      url: server.webSocketURL,
+      ...connectionTo(server.webSocketURL),
       name,
       document: doc,
       token,

@@ -193,3 +193,19 @@ export async function handleShareRequest(
     return true;
   }
 }
+
+/** `/share/...` when link sharing is switched off: not found (and nothing else is touched). */
+export function refuseSharing(
+  request: IncomingMessage,
+  response: ServerResponse,
+): boolean {
+  const path = new URL(request.url ?? "/", "http://localhost").pathname;
+  if (!path.startsWith("/share/")) return false;
+  response.writeHead(404, {
+    "Content-Type": "application/json; charset=utf-8",
+  });
+  response.end(
+    JSON.stringify({ error: "Link sharing is switched off on this server." }),
+  );
+  return true;
+}

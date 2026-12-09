@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { LinkRole } from "@sceneroom/link-token";
 import {
   cachedMemberLookup,
   linkRoleOf,
@@ -73,5 +74,148 @@ describe("cachedMemberLookup", () => {
     await expect(lookup.roleOf("p", "u")).rejects.toThrow("database down");
     fail = false;
     expect(await lookup.roleOf("p", "u")).toBe("editor");
+  });
+});
+
+describe("cachedMemberLookup.forget", () => {
+  it("makes the next question for that person go to the database again", async () => {
+    let asked = 0;
+    let role: LinkRole | null = "editor";
+    const cached = cachedMemberLookup(
+      {
+        roleOf: async () => {
+          asked += 1;
+          return role;
+        },
+      },
+      5000,
+      () => 0,
+    );
+    expect(await cached.roleOf("p", "u")).toBe("editor");
+    role = null;
+    expect(await cached.roleOf("p", "u")).toBe("editor");
+    cached.forget("p", "u");
+    expect(await cached.roleOf("p", "u")).toBeNull();
+    expect(asked).toBe(2);
+  });
+});
+
+describe("cachedMemberLookup after a removal", () => {
+  it("forgetProject drops everybody of that project and nobody of another", async () => {
+    let asked = 0;
+    const cached = cachedMemberLookup(
+      {
+        roleOf: async () => {
+          asked += 1;
+          return "editor";
+        },
+      },
+      5000,
+      () => 0,
+    );
+    await cached.roleOf("p1", "u1");
+    await cached.roleOf("p1", "u2");
+    await cached.roleOf("p2", "u1");
+    cached.forgetProject("p1");
+    await cached.roleOf("p1", "u1");
+    await cached.roleOf("p1", "u2");
+    await cached.roleOf("p2", "u1");
+    expect(asked).toBe(5);
+  });
+
+  it("an answer that was asked for before a forget is not kept", async () => {
+    let release: (role: LinkRole | null) => void = () => {};
+    let call = 0;
+    const cached = cachedMemberLookup(
+      {
+        roleOf: () => {
+          call += 1;
+          if (call === 1) {
+            return new Promise<LinkRole | null>((resolve) => {
+              release = resolve;
+            });
+          }
+          return Promise.resolve(null);
+        },
+      },
+      5000,
+      () => 0,
+    );
+    // The question is on its way to the database when the person is removed
+    const slow = cached.roleOf("p", "u");
+    cached.forget("p", "u");
+    release("editor");
+    expect(await slow).toBe("editor");
+    // The old answer was not kept: the next question goes to the database and hears the truth
+    expect(await cached.roleOf("p", "u")).toBeNull();
+  });
+});
+
+describe("cachedMemberLookup with questions at the same time", () => {
+  it("asks the database once when the same person is asked about many times before the answer comes", async () => {
+    let asked = 0;
+    let answer: (role: LinkRole | null) => void = () => {};
+    const cached = cachedMemberLookup(
+      {
+        roleOf: () => {
+          asked += 1;
+          return new Promise<LinkRole | null>((resolve) => {
+            answer = resolve;
+          });
+        },
+      },
+      5000,
+      () => 0,
+    );
+    const all = Promise.all(
+      Array.from({ length: 50 }, () => cached.roleOf("p", "u")),
+    );
+    answer("editor");
+    expect(await all).toEqual(Array(50).fill("editor"));
+    expect(asked).toBe(1);
+  });
+
+  it("a forget while a question is on its way means the next question is asked again", async () => {
+    let asked = 0;
+    const answers: ((role: LinkRole | null) => void)[] = [];
+    const cached = cachedMemberLookup(
+      {
+        roleOf: () => {
+          asked += 1;
+          return new Promise<LinkRole | null>((resolve) => {
+            answers.push(resolve);
+          });
+        },
+      },
+      5000,
+      () => 0,
+    );
+    const old = cached.roleOf("p", "u");
+    cached.forget("p", "u");
+    const fresh = cached.roleOf("p", "u");
+    expect(asked).toBe(2);
+    answers[1]?.(null);
+    answers[0]?.("editor");
+    expect(await fresh).toBeNull();
+    expect(await old).toBe("editor");
+    // the old answer was not kept
+    expect(await cached.roleOf("p", "u")).toBeNull();
+  });
+
+  it("a failed question is not kept: the next one asks again", async () => {
+    let asked = 0;
+    const cached = cachedMemberLookup(
+      {
+        roleOf: async () => {
+          asked += 1;
+          if (asked === 1) throw new Error("database down");
+          return "editor";
+        },
+      },
+      5000,
+      () => 0,
+    );
+    await expect(cached.roleOf("p", "u")).rejects.toThrow("database down");
+    expect(await cached.roleOf("p", "u")).toBe("editor");
   });
 });
