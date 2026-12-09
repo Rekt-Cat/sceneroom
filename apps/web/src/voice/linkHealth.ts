@@ -1,5 +1,10 @@
 import type { LinkState } from "./voiceEngine";
-import { LINK_TIMEOUT_MS, restartDelay } from "./mesh";
+import {
+  ANSWERER_WAIT_MS,
+  LINK_TIMEOUT_MS,
+  MAX_OFFER_REARMS,
+  restartDelay,
+} from "./mesh";
 
 export type Timers = {
   setTimer: (callback: () => void, ms: number) => unknown;
@@ -15,6 +20,8 @@ export type Health = {
   connected: () => void;
   /** Something is wrong with the link: the offerer tries again a little later (twice), the other side waits for that. */
   troubled: () => void;
+  /** An offer arrived on the answering side: the offerer is still trying, so the give-up time starts again (a few times only). */
+  offerReceived: () => void;
   close: () => void;
 };
 
@@ -27,6 +34,7 @@ export function createHealth(
   let closed = false;
   let state: LinkState = "connecting";
   let attempt = 0;
+  let rearms = 0;
   let timer: unknown = null;
 
   const setState = (next: LinkState) => {
@@ -44,6 +52,7 @@ export function createHealth(
     setState("failed");
     if (closeConnection) pc.close();
   };
+  const giveUpAfter = options.offerer ? LINK_TIMEOUT_MS : ANSWERER_WAIT_MS;
   const watch = () => {
     stopTimer();
     timer = timers.setTimer(() => {
@@ -51,7 +60,7 @@ export function createHealth(
       if (closed || state === "connected") return;
       if (options.offerer) troubled();
       else failNow(false);
-    }, LINK_TIMEOUT_MS);
+    }, giveUpAfter);
   };
   const troubled = () => {
     if (closed || state === "failed") return;
@@ -83,9 +92,14 @@ export function createHealth(
     isClosed: () => closed,
     watch,
     troubled,
+    offerReceived() {
+      if (closed || options.offerer || state !== "connecting") return;
+      if (rearms++ < MAX_OFFER_REARMS) watch();
+    },
     connected() {
       stopTimer();
       attempt = 0;
+      rearms = 0;
       setState("connected");
     },
     close() {

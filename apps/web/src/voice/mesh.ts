@@ -4,6 +4,15 @@ import type { VoicePerson } from "./voiceEngine";
 export const LINK_TIMEOUT_MS = 20_000;
 /** Waits before the first and the second restart of a broken link (ms). After that: stop. */
 export const RESTART_WAITS_MS = [2000, 6000] as const;
+/**
+ * How long the answering side waits for the offerer before it marks a link failed (ms), counted again from each offer.
+ * The offerer's slowest gap between two offers is a full link timeout plus its longest restart wait; the margin covers
+ * how much later one offer can arrive than the one before it.
+ */
+export const ANSWERER_WAIT_MS =
+  LINK_TIMEOUT_MS + Math.max(...RESTART_WAITS_MS) + 4000;
+/** How many offers (the first one and each restart) may start the answering side's wait again. More are ignored, so a peer that keeps sending offers cannot hold a link on "connecting". */
+export const MAX_OFFER_REARMS = RESTART_WAITS_MS.length + 1;
 /** Network addresses that arrive before the offer is applied are kept, up to this many; more are dropped. */
 export const MAX_QUEUED_CANDIDATES = 50;
 

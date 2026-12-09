@@ -103,6 +103,7 @@ function createNegotiation(
   }
 
   async function handleOffer(sdp: string) {
+    health.offerReceived();
     await pc.setRemoteDescription({ type: "offer", sdp });
     await flushCandidates();
     await pc.setLocalDescription(await pc.createAnswer());

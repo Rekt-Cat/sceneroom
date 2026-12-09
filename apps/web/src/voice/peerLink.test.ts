@@ -1,12 +1,45 @@
 import { describe, expect, it } from "vitest";
 import type { VoiceSignalData } from "@sceneroom/shared";
 import { createPeerLink, type PeerConnectionLike } from "./peerLink";
-import { LINK_TIMEOUT_MS, MAX_QUEUED_CANDIDATES } from "./mesh";
+import {
+  ANSWERER_WAIT_MS,
+  LINK_TIMEOUT_MS,
+  MAX_QUEUED_CANDIDATES,
+  RESTART_WAITS_MS,
+} from "./mesh";
 
 const SDP = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-function setup(offerer: boolean) {
+/** A clock the test moves by hand: timers fire in order when time is advanced. */
+function makeClock() {
+  let now = 0;
+  let id = 0;
+  const pending = new Map<number, { at: number; cb: () => void }>();
+  return {
+    setTimer: (cb: () => void, ms: number) => {
+      pending.set(++id, { at: now + ms, cb });
+      return id;
+    },
+    clearTimer: (h: unknown) => {
+      pending.delete(h as number);
+    },
+    advanceTo(time: number) {
+      for (;;) {
+        const due = [...pending]
+          .filter(([, p]) => p.at <= time)
+          .sort((a, b) => a[1].at - b[1].at)[0];
+        if (!due) break;
+        pending.delete(due[0]);
+        now = due[1].at;
+        due[1].cb();
+      }
+      now = time;
+    },
+  };
+}
+
+function setup(offerer: boolean, clock?: ReturnType<typeof makeClock>) {
   const pc = {
     connectionState: "new",
     localDescription: null as { type: string; sdp: string } | null,
@@ -53,13 +86,17 @@ function setup(offerer: boolean) {
     send: (d) => sent.push(d),
     onState: (s) => states.push(s),
     onRemoteStream: () => undefined,
-    setTimer: (cb, ms) => {
-      timers.set(++id, { cb, ms });
-      return id;
-    },
-    clearTimer: (h) => {
-      timers.delete(h as number);
-    },
+    setTimer:
+      clock?.setTimer ??
+      ((cb, ms) => {
+        timers.set(++id, { cb, ms });
+        return id;
+      }),
+    clearTimer:
+      clock?.clearTimer ??
+      ((h) => {
+        timers.delete(h as number);
+      }),
   });
   const fire = (ms: number) => {
     const found = [...timers].find(([, t]) => t.ms === ms);
@@ -149,10 +186,10 @@ describe("peer link", () => {
     expect(s.pc.closed).toBe(true);
   });
 
-  it("the answering side fails after the link timeout", () => {
+  it("the answering side fails after its own wait", () => {
     const s = setup(false);
     s.link.start();
-    s.fire(LINK_TIMEOUT_MS);
+    s.fire(ANSWERER_WAIT_MS);
     expect(s.states).toEqual(["failed"]);
   });
 
@@ -174,18 +211,77 @@ describe("peer link", () => {
     expect(s.states.at(-1)).toBe("connected");
   });
 
-  it("the answering side gives up after the link timeout, without closing the connection itself", () => {
+  it("the answering side gives up after its own wait, without closing the connection itself", () => {
     const s = setup(false);
     s.link.start();
     s.pc.connectionState = "connected";
     s.pc.onconnectionstatechange?.();
     s.pc.connectionState = "failed";
     s.pc.onconnectionstatechange?.();
-    s.fire(LINK_TIMEOUT_MS);
+    s.fire(ANSWERER_WAIT_MS);
     expect(s.states.at(-1)).toBe("failed");
     expect(s.pc.closed).toBe(false);
     s.link.close();
     expect(s.pc.closed).toBe(true);
+  });
+
+  it("the answering side outlasts the offerer's whole retry schedule", async () => {
+    const clock = makeClock();
+    const s = setup(false, clock);
+    s.link.start();
+    // The offerer's schedule when the link never works: the first offer at 0, a restart after a full link timeout and
+    // the first wait, the next after another timeout and the longer wait
+    s.link.handleSignal({ kind: "description", type: "offer", sdp: SDP });
+    await flush();
+    const firstRestart = LINK_TIMEOUT_MS + RESTART_WAITS_MS[0];
+    const secondRestart = firstRestart + LINK_TIMEOUT_MS + RESTART_WAITS_MS[1];
+    for (const at of [firstRestart, secondRestart]) {
+      clock.advanceTo(at - 1);
+      expect(s.states).not.toContain("failed");
+      s.link.handleSignal({ kind: "description", type: "offer", sdp: SDP });
+      await flush();
+      clock.advanceTo(at);
+    }
+    // The second restart worked: the link is up and is not shown as failed
+    s.pc.connectionState = "connected";
+    s.pc.onconnectionstatechange?.();
+    expect(s.states).toEqual(["connected"]);
+    expect(s.pc.closed).toBe(false);
+  });
+
+  it("the answering side still gives up when the offerer goes quiet", async () => {
+    const clock = makeClock();
+    const s = setup(false, clock);
+    s.link.start();
+    const offerAt = LINK_TIMEOUT_MS + RESTART_WAITS_MS[0];
+    clock.advanceTo(offerAt);
+    s.link.handleSignal({ kind: "description", type: "offer", sdp: SDP });
+    await flush();
+    clock.advanceTo(offerAt + ANSWERER_WAIT_MS - 1);
+    expect(s.states).not.toContain("failed");
+    clock.advanceTo(offerAt + ANSWERER_WAIT_MS);
+    expect(s.states).toEqual(["failed"]);
+    expect(s.pc.closed).toBe(false);
+  });
+
+  it("a peer that keeps sending offers cannot hold the answering side on connecting", async () => {
+    const clock = makeClock();
+    const s = setup(false, clock);
+    s.link.start();
+    // The offerer sends the first offer and two restarts. One offer just before each wait ends: those three start the
+    // wait again, a fourth one does not
+    const honoured = RESTART_WAITS_MS.length + 1;
+    const step = ANSWERER_WAIT_MS - 1_000;
+    for (let i = 1; i <= honoured + 1; i += 1) {
+      clock.advanceTo(i * step);
+      expect(s.states).not.toContain("failed");
+      s.link.handleSignal({ kind: "description", type: "offer", sdp: SDP });
+      await flush();
+    }
+    // The wait started by the last honoured offer ends here, although one more offer came before it
+    clock.advanceTo(honoured * step + ANSWERER_WAIT_MS);
+    expect(s.states).toEqual(["failed"]);
+    expect(s.pc.closed).toBe(false);
   });
 
   it("one network address that cannot be used does not end the link", async () => {
