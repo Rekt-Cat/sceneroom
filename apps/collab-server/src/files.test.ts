@@ -7,6 +7,7 @@ import { createCollabServer } from "./createServer";
 import { FolderFileStore, MemoryFileStore, type FileStore } from "./fileStore";
 import { createLinkToken, type LinkRole } from "@sceneroom/link-token";
 import type { Logger } from "./logger";
+import type { MemberLookup } from "./memberLookup";
 import { MemoryStore } from "./store";
 
 const SECRET = "a-test-secret-that-is-long-enough-123";
@@ -30,6 +31,7 @@ describe("file routes", () => {
       files?: FileStore;
       maxFileBytes?: number;
       maxProjectFileBytes?: number;
+      members?: MemberLookup;
     } = {},
   ) {
     const lines: string[] = [];
@@ -53,6 +55,7 @@ describe("file routes", () => {
       maxFileBytes: options.maxFileBytes ?? 1000,
       maxProjectFileBytes: options.maxProjectFileBytes ?? 10_000,
       allowedOrigins: [ORIGIN],
+      ...(options.members ? { members: options.members } : {}),
     });
     await server.listen();
     servers.push(server);
@@ -94,6 +97,66 @@ describe("file routes", () => {
     const head = await call("HEAD", path(id), { token: token("viewer") });
     expect(head.status).toBe(200);
     expect(head.headers.get("content-length")).toBe(String(data.length));
+  });
+
+  it("a person who is not a member any more is refused with a token that has not run out, and a demoted editor cannot upload", async () => {
+    const current: Record<string, "editor" | "viewer" | null> = {
+      gone: null,
+      demoted: "viewer",
+      still: "editor",
+    };
+    const { call } = await start({
+      members: { roleOf: async (_project, user) => current[user] ?? null },
+    });
+    const forPerson = (userId: string) =>
+      createLinkToken({ projectId: PROJECT, role: "editor", userId }, SECRET);
+    const data = bytesOf("a model");
+    const id = sha256(data);
+
+    expect(
+      (await call("PUT", path(id), { token: forPerson("still"), body: data }))
+        .status,
+    ).toBe(201);
+    // Removed: no download and no upload
+    expect(
+      (await call("GET", path(id), { token: forPerson("gone") })).status,
+    ).toBe(403);
+    expect(
+      (await call("PUT", path(id), { token: forPerson("gone"), body: data }))
+        .status,
+    ).toBe(403);
+    // Demoted: can still download, cannot upload (the token still says editor)
+    expect(
+      (await call("GET", path(id), { token: forPerson("demoted") })).status,
+    ).toBe(200);
+    expect(
+      (await call("PUT", path(id), { token: forPerson("demoted"), body: data }))
+        .status,
+    ).toBe(403);
+    // A share-link token (no person) is not affected
+    expect(
+      (await call("GET", path(id), { token: token("viewer") })).status,
+    ).toBe(200);
+  });
+
+  it("when membership cannot be checked, a file request is refused with 503", async () => {
+    const { call, lines } = await start({
+      members: {
+        roleOf: async () => {
+          throw new Error("database down");
+        },
+      },
+    });
+    const res = await call("GET", path(sha256(bytesOf("x"))), {
+      token: createLinkToken(
+        { projectId: PROJECT, role: "editor", userId: "someone" },
+        SECRET,
+      ),
+    });
+    expect(res.status).toBe(503);
+    expect(lines.some((l) => l.includes("could not check membership"))).toBe(
+      true,
+    );
   });
 
   it("uploading the same file again is harmless", async () => {

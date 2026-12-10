@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { voicePeerIdSchema } from "@sceneroom/shared";
 import type { AwarenessLike } from "./editLocks";
 
 /**
@@ -48,6 +49,8 @@ export type Person = {
   name: string;
   color: string;
   selection: string[];
+  /** The call this person says they are in, or null. Only a claim: the voice call's own list decides (voice/voiceMarks.ts). */
+  voice: { id: string; speaking: boolean } | null;
 };
 export type Cursor = {
   clientId: number;
@@ -72,6 +75,13 @@ const remoteStateSchema = z.object({
     .max(MAX_SHARED_SELECTION)
     .optional(),
   cursor: z.tuple([finite, finite, finite]).nullable().optional(),
+  voice: z
+    .object({ id: voicePeerIdSchema, speaking: z.boolean() })
+    .strict()
+    .nullable()
+    .optional()
+    // A bad value only loses the voice mark, not the person
+    .catch(null),
 });
 
 /** Everyone else in the document (not this client), checked, in a steady order. A record that does not pass is skipped. */
@@ -88,7 +98,13 @@ export function readPeople(
     const state = parsed.data;
     const name = cleanName(state.name ?? "") ?? defaultName(clientId);
     const color = state.color ?? colorForClient(clientId);
-    people.push({ clientId, name, color, selection: state.selection ?? [] });
+    people.push({
+      clientId,
+      name,
+      color,
+      selection: state.selection ?? [],
+      voice: state.voice ?? null,
+    });
     if (state.cursor)
       cursors.push({ clientId, name, color, position: state.cursor });
   }
@@ -105,7 +121,9 @@ function samePeople(a: readonly Person[], b: readonly Person[]): boolean {
         p.name === q.name &&
         p.color === q.color &&
         p.selection.length === q.selection.length &&
-        p.selection.every((id, k) => id === q.selection[k])
+        p.selection.every((id, k) => id === q.selection[k]) &&
+        p.voice?.id === q.voice?.id &&
+        p.voice?.speaking === q.voice?.speaking
       );
     })
   );
@@ -130,6 +148,7 @@ export function createPresence(options: {
   awareness.setLocalStateField("color", colorForClient(awareness.clientID));
   awareness.setLocalStateField("selection", []);
   awareness.setLocalStateField("cursor", null);
+  awareness.setLocalStateField("voice", null);
 
   function update(): void {
     if (destroyed) return;
@@ -160,8 +179,13 @@ export function createPresence(options: {
     setCursor(position: Vec3 | null): void {
       awareness.setLocalStateField("cursor", position);
     },
+    /** Says which voice call person this is and whether they are speaking (null = not in a call). */
+    setVoice(voice: { id: string; speaking: boolean } | null): void {
+      awareness.setLocalStateField("voice", voice);
+    },
     destroy(): void {
       if (destroyed) return;
+      awareness.setLocalStateField("voice", null);
       awareness.setLocalStateField("selection", []);
       awareness.setLocalStateField("cursor", null);
       awareness.off("change", update);

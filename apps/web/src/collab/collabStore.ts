@@ -16,6 +16,8 @@ type CollabState = {
   status: CollabStatus;
   /** True for as long as the editor is bound to a shared document (any status except "off"). */
   active: boolean;
+  /** Whose token this connection uses: an account (voice is possible) or a share link (it is not). Null while off. */
+  mode: "account" | "link" | null;
   /** A sentence with more detail, such as why the link was refused. */
   detail: string;
   /** True when the first connection is taking long (a host that sleeps when idle takes up to a minute to wake). */
@@ -58,6 +60,7 @@ type CollabState = {
 export const useCollabStore = create<CollabState>()((set) => ({
   status: "off",
   active: false,
+  mode: null,
   detail: "",
   slow: false,
   setSlow: (slow) => set({ slow }),
@@ -86,6 +89,7 @@ export const useCollabStore = create<CollabState>()((set) => ({
         ? {
             status,
             active: false,
+            mode: null,
             detail,
             slow: false,
             locks: {},

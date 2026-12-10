@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  VOICE_DEFAULT_MAX_PEOPLE,
+  VOICE_MAX_PEOPLE_LIMIT,
+} from "@sceneroom/shared";
 
 /** The settings of the collab server, from environment variables. Checked at start so a mistake fails at once. */
 /** An empty value in an environment file means "not set". */
@@ -51,6 +55,13 @@ const envSchema = z.object({
    * in the SQLite file, which a host without a lasting disk loses at every restart (a cancelled link would work again), so
    * such a deployment sets this to "false" and uses accounts only.
    */
+  /** The most people in one voice call. A call of N people makes N-1 uploads each, so keep it small (2 to 12). */
+  VOICE_MAX_PEOPLE: z.coerce
+    .number()
+    .int()
+    .min(2)
+    .max(VOICE_MAX_PEOPLE_LIMIT)
+    .default(VOICE_DEFAULT_MAX_PEOPLE),
   LINK_SHARING: z.enum(["true", "false"]).default("true"),
 });
 
@@ -86,6 +97,7 @@ export type CollabConfig = {
   s3: S3Settings | undefined;
   /** False = the share-link routes answer 404. */
   linkSharing: boolean;
+  voiceMaxPeople: number;
 };
 
 /** Reads and checks the environment. Throws one readable error listing everything that is wrong. */
@@ -130,6 +142,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): CollabConfig {
           }
         : undefined,
     linkSharing: e.LINK_SHARING === "true",
+    voiceMaxPeople: e.VOICE_MAX_PEOPLE,
     allowedOrigins: e.ALLOWED_ORIGINS.split(",")
       .map((origin) => origin.trim())
       .filter((origin) => origin !== ""),

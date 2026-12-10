@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { Server } from "@hocuspocus/server";
+import { Server, type Connection } from "@hocuspocus/server";
 import * as Y from "yjs";
 import { readSceneFromDoc } from "@sceneroom/shared";
 import { parseDocumentName } from "./documentName";
@@ -11,7 +11,12 @@ import type { OwnerStore } from "./ownerStore";
 import { handleShareRequest } from "./shareRoutes";
 import { verifyLinkToken, type LinkRole } from "@sceneroom/link-token";
 import type { Logger } from "./logger";
+import { cachedMemberLookup, type MemberLookup } from "./memberLookup";
 import type { DocumentStore } from "./store";
+import { createVoiceRelay, type VoiceConnection } from "./voiceRelay";
+
+/** How long the file routes remember who is a member (seconds of delay before a removal is felt there). */
+const MEMBER_CACHE_MS = 5000;
 
 export type CollabServerOptions = {
   /** 0 = pick a free port (tests). */
@@ -37,6 +42,14 @@ export type CollabServerOptions = {
   allowedOrigins: readonly string[];
   /** Whether the share-link routes of stage A exist (default true). False: `/share/...` answers 404. */
   linkSharing?: boolean;
+  /**
+   * Who is a member now. When set, a token that names a person is checked against it at every connect and file request, so a
+   * removed member is refused and a demoted one is read-only even with a token that has not run out. Tokens of share links
+   * (no person) are not affected. Left out when the server has no accounts database.
+   */
+  members?: MemberLookup;
+  /** The most people in one voice call (default 6). */
+  voiceMaxPeople?: number;
   /** Save a document this long after its last change (ms), and at the latest this long after the first. */
   debounceMs?: number;
   maxDebounceMs?: number;
@@ -59,6 +72,25 @@ function refuseSharing(
   return true;
 }
 
+/** One adapter per Hocuspocus connection, so the relay's per-connection memory (a WeakMap) finds it again. */
+const voiceAdapters = new WeakMap<Connection, VoiceConnection>();
+function toVoiceConnection(connection: Connection): VoiceConnection {
+  let adapter = voiceAdapters.get(connection);
+  if (!adapter) {
+    const context = connection.context as ConnectionContext;
+    adapter = {
+      context,
+      send: (payload) => connection.sendStateless(payload),
+      onClose: (callback) => {
+        connection.onClose(() => callback());
+      },
+      close: (code, reason) => connection.webSocket.close(code, reason),
+    };
+    voiceAdapters.set(connection, adapter);
+  }
+  return adapter;
+}
+
 export type ConnectionContext = {
   projectId: string;
   role: LinkRole;
@@ -79,6 +111,11 @@ export type ConnectionContext = {
  */
 export function createCollabServer(options: CollabServerOptions) {
   const { store, logger } = options;
+  const voice = createVoiceRelay({
+    logger,
+    ...(options.voiceMaxPeople ? { maxPeople: options.voiceMaxPeople } : {}),
+    ...(options.members ? { members: options.members } : {}),
+  });
   const server = new Server({
     port: options.port,
     address: options.host,
@@ -112,12 +149,43 @@ export function createCollabServer(options: CollabServerOptions) {
         logger.warn(`refused ${documentName}: the link was cancelled`);
         throw new Error("Not allowed");
       }
-      if (check.role === "viewer") connectionConfig.readOnly = true;
+      let role = check.role;
+      if (check.userId && options.members) {
+        let current: LinkRole | null;
+        try {
+          current = await options.members.roleOf(check.projectId, check.userId);
+        } catch (error) {
+          // Cannot tell, so do not let them in
+          logger.error(
+            `refused ${documentName}: could not check membership (${error instanceof Error ? error.message : String(error)})`,
+          );
+          throw new Error("Not allowed");
+        }
+        if (!current) {
+          logger.warn(`refused ${documentName}: not a member any more`);
+          throw new Error("Not allowed");
+        }
+        role = current;
+      }
+      // A project document carries voice messages only and is never written, whatever the role
+      if (role === "viewer" || name.kind === "project")
+        connectionConfig.readOnly = true;
       return {
         projectId: check.projectId,
-        role: check.role,
+        role,
         ...(check.userId ? { userId: check.userId } : {}),
       };
+    },
+
+    // Voice calls use the project document's connection for small messages only (see voiceRelay.ts)
+    async connected({ connection, documentName }) {
+      if (parseDocumentName(documentName)?.kind !== "project") return;
+      voice.opened(toVoiceConnection(connection), documentName);
+    },
+
+    async onStateless({ connection, documentName, payload }) {
+      if (parseDocumentName(documentName)?.kind !== "project") return;
+      await voice.handle(toVoiceConnection(connection), documentName, payload);
     },
 
     async onLoadDocument({ document, documentName }) {
@@ -148,6 +216,9 @@ export function createCollabServer(options: CollabServerOptions) {
   const hocuspocusHandler = server.requestHandler;
   const generationOf = (projectId: string) =>
     options.owners.generation(projectId);
+  const fileMembers = options.members
+    ? cachedMemberLookup(options.members, MEMBER_CACHE_MS)
+    : undefined;
   /**
    * Closes the connections of a project (one person's when `userId` is given, else everybody's) and returns how many.
    * Closing the socket (not only resetting the document) makes the browser connect again from the start, so its token is
@@ -196,6 +267,7 @@ export function createCollabServer(options: CollabServerOptions) {
           maxProjectBytes: options.maxProjectFileBytes,
           allowedOrigins: options.allowedOrigins,
           generationOf,
+          ...(fileMembers ? { members: fileMembers } : {}),
         })) ||
         (await handleAdminRequest(request, response, {
           secret: options.secret,

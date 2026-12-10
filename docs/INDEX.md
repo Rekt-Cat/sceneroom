@@ -18,7 +18,7 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 101: 7. Build order inside M8 (each part tested before the next)
   - 112: 8. Risks and open points, stated plainly
 
-## docs/backend/COLLABORATION.md (300 lines)
+## docs/backend/COLLABORATION.md (309 lines)
 
 - 1: Collaboration and the online part: design
   - 8: 1. What we are building, in plain words
@@ -36,6 +36,7 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 249: 12. Risks and open questions, stated plainly
   - 266: 13. Versions looked up on 2026-11-21 (npm registry)
   - 279: 14. Scaling path: what we would add, and when (not built)
+  - 302: 15. Voice calls (built 2026-12-08; not part of M1 to M9)
 
 ## docs/backend/DEPLOYMENT-EXPLAINED.md (74 lines)
 
@@ -47,7 +48,7 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 58: How to check it is healthy
   - 66: State on 25 November 2026
 
-## docs/backend/DEPLOYMENT.md (145 lines)
+## docs/backend/DEPLOYMENT.md (158 lines)
 
 - 1: Deployment (step M9): where each part runs, and what has to be decided
   - 9: 1. The pieces and where they go
@@ -58,6 +59,7 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 114: 6. The order of work
   - 127: 7. Things that can go wrong, stated now
   - 143: 8. Regions (the owner's users are in India)
+  - 147: 9. Voice calls: what they add to the deployment (2026-12-08)
 
 ## docs/backend/LOGIN-PAGE.md (94 lines)
 
@@ -70,9 +72,35 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 74: 6. Risks
   - 85: 7. Tests
 
-## docs/dev/FOLLOW-UPS.md (7 lines)
+## docs/backend/VOICE.md (127 lines)
+
+- 1: Voice calls (built 2026-12-08, branch `feat/voice-call`)
+  - 6: 1. What a person sees
+  - 20: 2. How it works, in plain words
+  - 54: 3. Where the code is
+  - 68: 4. What the server checks (permissions)
+  - 95: 5. What is stored, and what it costs
+  - 108: 6. Not verified: check by hand
+  - 123: 7. Known limits and follow-ups
+
+## docs/dev/DELTAS.md (9 lines)
+
+- 1: Deltas
+
+## docs/dev/FOLLOW-UPS.md (17 lines)
 
 - 1: Follow-ups
+
+## docs/dev/HANDOFF.md (45 lines)
+
+- 1: Handoff: voice calls (branch `feat/voice-call`)
+  - 10: Next step
+  - 16: State
+  - 22: Decisions
+  - 27: Gotchas
+  - 32: Check commands
+  - 36: Open questions
+  - 42: Read first
 
 ## docs/dev/LEAKED-SECRET.md (39 lines)
 
@@ -92,6 +120,10 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 56: 5. Messages to people
   - 61: 6. Secrets, confidential data and supply chain
   - 74: How to check
+
+## docs/dev/SESSIONS.md (7 lines)
+
+- 1: Sessions
 
 ## docs/dev/SETUP-ACCOUNTS.md (72 lines)
 
@@ -185,7 +217,7 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
 
 - 1: Lessons
 
-## docs/overview/DECISIONS.md (1291 lines)
+## docs/overview/DECISIONS.md (1326 lines)
 
 - 1: Decisions
   - 5: 2026-11-11: Node 24 LTS, not Node 23
@@ -317,6 +349,8 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 1263: 2026-12-02: A login page before the home screen
   - 1274: 2026-12-02: Secret scan, Git rules and CI hardening (branch `chore/harden-secrets-and-ci`)
   - 1284: 2026-12-03: Account and login browser tests in GitHub CI
+  - 1293: 2026-12-08: Voice calls between members (branch `feat/voice-call`)
+  - 1315: 2026-12-09: How long the answering side of a voice link waits (branch `feat/voice-call`)
 
 ## docs/overview/LEARNING-ROADMAP.md (435 lines)
 
@@ -366,37 +400,37 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 429: Stage 8: tests, builds, CI, deployment
   - 433: Stage 9: mock interview
 
-## docs/overview/PLAN.md (280 lines)
+## docs/overview/PLAN.md (281 lines)
 
 - 1: Plan
   - 3: Current status
-  - 32: Goal
-  - 37: Product principles: easy by default, deep on demand
-  - 46: Product structure: projects, scenes and components
-  - 56: Stack
-  - 62: Phases
-    - 64: Phase 0: Foundation
-    - 76: Phase 1: 3D viewport
-    - 84: Phase 2: Scene model and editing tools
-    - 92: Phase 3: Editor panels and undo/redo
-    - 103: Phase 4: Lights, materials, environment
-    - 112: Phase 5: Import/export and local save
-    - 123: Phase 5b: Projects and scenes (local first; next, before the edit tools continue)
-    - 133: Phase 5c: Project home (the screen before a project opens)
-    - 170: Phase 6: Docker, database, project backend
-    - 176: Phase 7: Real-time collaboration
-    - 185: Phase 8: Accounts, sharing, uploads
-    - 190: Phase 9: Testing, CI/CD, deployment
-    - 198: Phase 10: Polish and extras
-    - 202: Phase 11: Deformers (can move earlier, right after Phase 5)
-    - 210: Phase 12: Environment-building tools
-    - 218: Phase 13: Edit mode (modelling)
-    - 235: Phase 14: Sculpting
-    - 239: Phase 15: Characters and creatures
-    - 244: Phase 16: Usability and professional workflow (runs alongside every phase)
-  - 273: Milestones
+  - 33: Goal
+  - 38: Product principles: easy by default, deep on demand
+  - 47: Product structure: projects, scenes and components
+  - 57: Stack
+  - 63: Phases
+    - 65: Phase 0: Foundation
+    - 77: Phase 1: 3D viewport
+    - 85: Phase 2: Scene model and editing tools
+    - 93: Phase 3: Editor panels and undo/redo
+    - 104: Phase 4: Lights, materials, environment
+    - 113: Phase 5: Import/export and local save
+    - 124: Phase 5b: Projects and scenes (local first; next, before the edit tools continue)
+    - 134: Phase 5c: Project home (the screen before a project opens)
+    - 171: Phase 6: Docker, database, project backend
+    - 177: Phase 7: Real-time collaboration
+    - 186: Phase 8: Accounts, sharing, uploads
+    - 191: Phase 9: Testing, CI/CD, deployment
+    - 199: Phase 10: Polish and extras
+    - 203: Phase 11: Deformers (can move earlier, right after Phase 5)
+    - 211: Phase 12: Environment-building tools
+    - 219: Phase 13: Edit mode (modelling)
+    - 236: Phase 14: Sculpting
+    - 240: Phase 15: Characters and creatures
+    - 245: Phase 16: Usability and professional workflow (runs alongside every phase)
+  - 274: Milestones
 
-## docs/overview/TUNING.md (833 lines)
+## docs/overview/TUNING.md (860 lines)
 
 - 1: Things you can tune yourself
   - 6: How to try a change
@@ -475,8 +509,9 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 809: Claude Code subagents
   - 817: The login page (2026-12-02)
   - 828: Browser tests in GitHub CI (2026-12-03)
+  - 835: Voice calls (2026-12-08; read in the code, explained in `docs/backend/VOICE.md`)
 
-## docs/overview/WHAT-WE-USED.md (285 lines)
+## docs/overview/WHAT-WE-USED.md (294 lines)
 
 - 1: What we used
   - 9: Tools on the machine
@@ -498,12 +533,13 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 267: The login page (2026-12-02)
   - 275: Secret scan, Git rules and CI hardening (2026-12-02)
   - 283: Docs index (2026-12-07)
+  - 287: Voice calls (2026-12-08)
 
-## docs/overview/WHY-THESE-TOOLS.md (92 lines)
+## docs/overview/WHY-THESE-TOOLS.md (93 lines)
 
 - 1: Why these tools and not the others
   - 12: 1. The editor (browser side)
   - 28: 2. Code, tests and tooling
   - 44: 3. The online part (built; live since 2026-11-25)
-  - 65: 4. Why not just one "do everything" product?
-  - 78: 5. Questions an interviewer may ask, with short answers
+  - 66: 4. Why not just one "do everything" product?
+  - 79: 5. Questions an interviewer may ask, with short answers

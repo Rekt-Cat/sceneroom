@@ -17,6 +17,7 @@ describe("loadConfig", () => {
       maxProjectFileBytes: 524_288_000,
       allowedOrigins: ["http://localhost:3000"],
       linkSharing: true,
+      voiceMaxPeople: 6,
     });
   });
 
@@ -117,5 +118,17 @@ describe("the file store and link sharing settings", () => {
     expect(() => loadConfig({ ...base, LINK_SHARING: "maybe" })).toThrow(
       /LINK_SHARING/,
     );
+  });
+
+  it("reads the largest voice call and refuses sizes outside 2 to 12", () => {
+    expect(
+      loadConfig({ COLLAB_SECRET: SECRET, VOICE_MAX_PEOPLE: "4" })
+        .voiceMaxPeople,
+    ).toBe(4);
+    for (const bad of ["1", "13", "x"]) {
+      expect(() =>
+        loadConfig({ COLLAB_SECRET: SECRET, VOICE_MAX_PEOPLE: bad }),
+      ).toThrow(/VOICE_MAX_PEOPLE/);
+    }
   });
 });

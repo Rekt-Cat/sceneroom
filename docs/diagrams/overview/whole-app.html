@@ -2221,6 +2221,39 @@
         </li>
       </ol>
     </section>
+    <section class="panel" id="j11">
+      <h3>K. A voice call (branch feat/voice-call)</h3>
+      <p>
+        For members of an online project opened with an account. The sound goes
+        directly between browsers; the collab server only introduces them. More:
+        <code>docs/backend/VOICE.md</code>,
+        <a href="../backend/voice-call.svg">voice-call.svg</a>.
+      </p>
+      <ol class="steps">
+        <li>
+          You press <em>Join voice</em>. The browser asks for the microphone
+          (only now) and opens its own connection to the
+          <strong>collab server</strong> for <code>project:&lt;id&gt;</code>
+          with the same signed token. The server re-reads your membership in
+          <strong>Postgres</strong> first.
+        </li>
+        <li>
+          The server keeps the call list in memory, tells you who is in the call
+          (up to 6) and tells the others you came. It forwards each introduction
+          message (offer, answer, network address) to exactly one person; it
+          never sees the sound.
+        </li>
+        <li>
+          Each pair of browsers connects directly (WebRTC). A STUN server
+          (Cloudflare) only tells each browser its public address.
+        </li>
+        <li>
+          Mute switches your microphone track off. Leaving, closing the tab or
+          losing the connection stops the microphone. Nothing is recorded or
+          stored.
+        </li>
+      </ol>
+    </section>
   </section>
   <section class="deep" aria-labelledby="ref-h">
     <h2 id="ref-h">Reference</h2>

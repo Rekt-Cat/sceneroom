@@ -5,6 +5,7 @@ import { projectIdSchema } from "@sceneroom/link-token";
 import { FILE_ID_PATTERN, type FileStore } from "./fileStore";
 import { verifyLinkToken } from "@sceneroom/link-token";
 import type { Logger } from "./logger";
+import type { MemberLookup } from "./memberLookup";
 
 export type FileRouteOptions = {
   store: FileStore;
@@ -18,6 +19,8 @@ export type FileRouteOptions = {
   allowedOrigins: readonly string[];
   /** The generation of links that is valid for a project (links of an older one were cancelled). */
   generationOf: (projectId: string) => number;
+  /** When set, a token that names a person must belong to a current member, and their current role counts. */
+  members?: MemberLookup;
 };
 
 /** `/files/<projectId>/<fileId>`: the only address the file routes answer to. */
@@ -120,9 +123,33 @@ export async function handleFileRequest(
     return true;
   }
 
+  let role = check.role;
+  if (check.userId && options.members) {
+    try {
+      const current = await options.members.roleOf(
+        projectId.data,
+        check.userId,
+      );
+      if (!current) {
+        options.logger.warn(
+          `files: refused ${method} ${url.pathname}: not a member any more`,
+        );
+        send(response, 403, "Not allowed", cors);
+        return true;
+      }
+      role = current;
+    } catch (error) {
+      options.logger.error(
+        `files: could not check membership for ${method} ${url.pathname}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      send(response, 503, "Could not check membership", cors);
+      return true;
+    }
+  }
+
   try {
     if (method === "PUT") {
-      if (check.role !== "editor") {
+      if (role !== "editor") {
         options.logger.warn(`files: refused PUT ${url.pathname}: viewer`);
         send(response, 403, "Viewers cannot upload files", cors);
         return true;

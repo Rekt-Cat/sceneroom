@@ -9,7 +9,7 @@ import { useProjectStore } from "@/store/projectStore";
 import { usePersistenceStore } from "@/store/persistenceStore";
 import { useSceneStore } from "@/store/sceneStore";
 import { useCollabStore } from "./collabStore";
-import { setCursorSender } from "./activePresence";
+import { setCursorSender, setVoiceSender } from "./activePresence";
 import { watchHistory } from "./collabHistory";
 import { loadSavedName } from "./identity";
 import { HOLD_IDLE_MS, createObjectHolds, type Holder } from "./objectHolds";
@@ -25,6 +25,7 @@ import { createFileUploader, type FileUploader } from "./fileUploader";
 import { OnlineAssetStorage } from "./onlineAssetStorage";
 import { clearGlides, planGlides } from "./remoteGlide";
 import { watchSlowConnection } from "./slowConnection";
+import { clearVoiceTarget, setVoiceTarget } from "@/voice/voiceController";
 import { asTokenSource, type TokenSource } from "./tokenSource";
 
 /** The idle time in whole seconds, for the message. */
@@ -46,6 +47,11 @@ export function startCollab(options: {
 }): () => void {
   const token = asTokenSource(options.token);
   const { setStatus } = useCollabStore.getState();
+  // Only an account (a token source from the web app) may use voice; a share link is a string and cannot
+  const account = typeof options.token !== "string";
+  useCollabStore.setState({ mode: account ? "account" : "link" });
+  if (account)
+    setVoiceTarget({ url: options.url, projectId: options.projectId, token });
   let session: SceneSession | null = null;
   let stopped = false;
   let rebindQueued = false;
@@ -77,6 +83,7 @@ export function startCollab(options: {
     locks?.destroy();
     locks = null;
     setCursorSender(null);
+    setVoiceSender(null);
     presence?.destroy();
     presence = null;
   };
@@ -104,6 +111,7 @@ export function startCollab(options: {
     const sharing = presence;
     sharing.setSelection(useSceneStore.getState().selectedIds);
     setCursorSender((position) => sharing.setCursor(position));
+    setVoiceSender((mark) => sharing.setVoice(mark));
     // Selection locks: selecting an object holds it for everyone else (objectHolds.ts)
     const keeper = createObjectHolds({
       awareness,
@@ -315,6 +323,7 @@ export function startCollab(options: {
     putStorageBack?.();
     session?.destroy();
     session = null;
+    clearVoiceTarget();
     setStatus("off");
   };
 }

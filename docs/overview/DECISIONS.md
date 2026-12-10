@@ -1289,3 +1289,38 @@ Also learned: a test that clicks a button before the last change was stored race
 - **Test collab server:** `playwright.config.ts` gives it an empty `DATABASE_URL`, so it stays on in-memory SQLite.
 - **Cost:** the job gets longer (limit raised from 25 to 30 minutes, then to 40 after the first run took about 22 minutes for the tests alone); Actions is free for public repositories.
 - **First run (2026-12-07):** two tests failed only on GitHub's slow machine. The account test waited the usual 15 seconds for a window to connect; it now waits up to 45 seconds and the test may take 4 minutes (`expectStatus` in `accountsSupport.ts`). The "stays on screen while downloading" test failed on one dark frame; it now fails only when more than 15% of the frames are dark (the original bug was most of them). Neither was reproduced locally, so the cause (a slow machine) is a likely reading, not a proved one.
+
+## 2026-12-08: Voice calls between members (branch `feat/voice-call`)
+
+- **Asked by the owner:** talk to the other people in an online project while editing.
+- **Chosen: a direct browser-to-browser mesh (WebRTC)**, not a media server. Free, no new service or secret, nothing recorded
+  or routed through our hosts, and it shows how calls work. The code sits behind `VoiceEngine` so a media server could replace it.
+  **Rejected:** LiveKit cloud (free plan read 2026-12-08: 5,000 participant minutes and 50 GB a month, a hard cap, 100 at once)
+  for now; it is the route for calls bigger than the mesh allows.
+- **Who:** every member (any role) may join, speak and listen; share-link guests (no account) cannot. One tab per person.
+- **Limits:** 6 people by default (`VOICE_MAX_PEOPLE`, 2 to 12), because a mesh has N-1 uploads each. The other numbers are proposals
+  to settle with the owner's other limits (see `TUNING.md`).
+- **Privacy:** the microphone opens only after the Join click; a line in the voice panel, shown before Join, says the others see your IP address and that
+  nothing is recorded. A screen reader is not told "X is talking" (the list says so). No first-time pop-up.
+- **STUN only, no TURN:** Cloudflare's free STUN by default (changeable). A `turn:` address is refused because a relay would carry
+  audio through a server we pay for. Cost: people on strict networks cannot connect and see a plain message.
+- **Signalling:** Hocuspocus stateless messages on a separate connection to `project:<id>` (an empty document that is never saved);
+  the server relays each message to exactly one person and keeps the call list in memory. A lost connection ends the call; no auto-rejoin.
+- **Fixed first, in this branch:** the collab server now re-reads membership from Postgres at connect (and for file requests, cached
+  5 s), so a removed member's old token no longer works and a demoted member is read-only. Without it a removed member could still
+  join a call. If `DATABASE_URL` is not set (SQLite runs, the browser tests) the check is off.
+- **Found by the browser test:** the Voice button showed for a person the server had refused; it is now hidden when the link is refused.
+- **Not verified:** real audio, other networks and browsers (checklist in `docs/backend/VOICE.md`).
+
+## 2026-12-09: How long the answering side of a voice link waits (branch `feat/voice-call`)
+
+- **Problem found in review:** the person who joins later offers and retries a broken link twice (after 2 s and 6 s, each with
+  a 20 s wait). The person already there answers and gave up after one 20 s wait, so it showed "could not connect" while the
+  offerer was still trying.
+- **Chosen:** the answering side waits `ANSWERER_WAIT_MS` = 20 s + 2 s + 6 s + 4 s (32 s) after each offer from the offerer. Only the
+  first three offers (`MAX_OFFER_REARMS`: the first offer and the two restarts) start the wait again, so a peer that keeps
+  sending offers cannot hold a link on "connecting". A failed link stays failed.
+- **Rejected:** starting a plain 20 s wait again at each offer (first attempt): the offerer's next restart can come 28 s after its
+  last offer (a failure reported just before the first restart replaces its 2 s wait with the 6 s one), so the answering side still gave up early. A first version used 20 s + 6 s + 4 s (30 s); review showed the real worst gap is 28 s, so the margin was 2 s, and the wait is now worked out from the sum of both restart waits. Also rejected: letting a failed link go back to connected (more
+  states to show and test; the case is rare).
+- **How it was checked:** clock-driven tests in `peerLink.test.ts`, each run against the matching broken version.

@@ -14,7 +14,9 @@ export type IssuedToken = {
 /**
  * Signs a collab token for a member of the project: read-write for owner and editor, read-only for commenter and viewer.
  * A person who is not a member gets "no such project" (the same answer as for a project that does not exist). The token
- * is short-lived, so removing a member or changing a role takes effect at their next connection at the latest.
+ * is short-lived, and a collab server that has the accounts database also checks membership again at every connect and file
+ * request (apps/collab-server/src/memberLookup.ts), so a removed member or a changed role takes effect there at once, even
+ * for a token that has not run out. A collab server without that database trusts the token until it runs out.
  */
 export async function issueCollabToken(
   db: Db,
