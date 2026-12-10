@@ -1324,3 +1324,33 @@ Also learned: a test that clicks a button before the last change was stored race
   last offer (a failure reported just before the first restart replaces its 2 s wait with the 6 s one), so the answering side still gave up early. A first version used 20 s + 6 s + 4 s (30 s); review showed the real worst gap is 28 s, so the margin was 2 s, and the wait is now worked out from the sum of both restart waits. Also rejected: letting a failed link go back to connected (more
   states to show and test; the case is rare).
 - **How it was checked:** clock-driven tests in `peerLink.test.ts`, each run against the matching broken version.
+
+## 2026-12-09: Who may open a collab connection (branch `fix/collab-origin-check`)
+
+- **Chosen:** the collab server checks the web address (`Origin`) of every WebSocket upgrade against `ALLOWED_ORIGINS` and
+  refuses others with 403. A request with no address is refused too: only the editor in a browser needs this connection, and
+  the browser always sends one. One signed-in person may hold at most `MAX_CONNECTIONS_PER_USER` (10) connections. Each
+  connection gets its own id and its place is reserved in the same step as the check (so connections that arrive together
+  cannot all pass); a reservation whose connection never opens runs out after 30 s (a connection that opens after
+  its reservation ran out takes its place again, unless it has already closed); a person who is at the limit is refused
+  before the database is asked. The connect-time membership check uses
+  the 5 s cache of `cachedMemberLookup`; a removal, a role change or a project deletion through the app drops the cached
+  answers (a person's, or the whole project's), and an answer that was asked for before that is not kept. `ALLOWED_ORIGINS`
+  is checked at start: an entry not written as a browser sends it, or an empty list, stops the server.
+- **Why:** a browser does not apply CORS to a WebSocket, so without the check any website could open a connection for its
+  visitor. The cap and the cache keep a script from costing the database two queries per connection.
+- **Rejected:** a cap per IP address (shared addresses such as offices and phone networks, and the real address is behind
+  the host's proxy; revisit after the host is fixed). Allowing a missing address (a script can send any address anyway, and
+  no test or tool of ours needs it). Counting the cap per browser socket (a tab holds one or two, so 10 connections is about
+  five tabs).
+- **Known limits:** share-link guests (no person in the token) are not counted by the cap. A place stays reserved for up to
+  30 s when the connection closes during the check or its document fails to load. The 5 s cache means a removal made
+  without the app's disconnect call (no `COLLAB_ADMIN_URL`, or the call failed) is felt up to 5 s late; a person removed and
+  invited again within 5 s is refused once. Accepted: the database change is what decides, and the window is short.
+  Questions about the same person that arrive together share one database query.
+- **Found in review and fixed:** the first version counted a connection by socket and document name (one socket can open the
+  same document many times) and added it to the count only after the document had loaded; the cache was not cleared when a
+  project was deleted, and an old database answer could be stored after a removal.
+- **How it was checked:** `connectionRules.test.ts`, `connectionCap.test.ts`, `originCheck.test.ts`, and the cases in
+  `admin.test.ts` and `memberLookup.test.ts`; each rule was removed in turn and a test failed. The existing collab-server
+  tests now send an `Origin` like a browser.

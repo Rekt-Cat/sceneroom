@@ -1,7 +1,7 @@
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import { IndexeddbPersistence } from "y-indexeddb";
 import * as Y from "yjs";
-import type { Scene } from "@sceneroom/shared";
+import { TOO_MANY_CONNECTIONS_REASON, type Scene } from "@sceneroom/shared";
 import type { AwarenessLike } from "./editLocks";
 import { createSceneBinding } from "./sceneBinding";
 import { useCollabStore } from "./collabStore";
@@ -80,7 +80,9 @@ export function createSceneSession(options: SceneSessionOptions): SceneSession {
       console.warn(`The server did not accept the link: ${reason}`);
       setStatus(
         "refused",
-        "The server did not accept this connection. A link may be wrong or expired, or you may not be a member of the project.",
+        reason === TOO_MANY_CONNECTIONS_REASON
+          ? "You have too many SceneRoom tabs or windows open. Close some of them, then reload this page."
+          : "The server did not accept this connection. A link may be wrong or expired, or you may not be a member of the project.",
       );
     },
   });

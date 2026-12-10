@@ -44,12 +44,13 @@ const server = createCollabServer({
   maxProjectFileBytes: config.maxProjectFileBytes,
   allowedOrigins: config.allowedOrigins,
   voiceMaxPeople: config.voiceMaxPeople,
+  maxConnectionsPerUser: config.maxConnectionsPerUser,
   ...(members ? { members } : {}),
 });
 
 await server.listen();
 consoleLogger.info(
-  `listening on ${server.webSocketURL}, documents in ${config.databaseUrl ? "Postgres" : config.dbPath}, files in ${config.s3 ? `bucket ${config.s3.bucket}` : config.filesDir}, link sharing ${config.linkSharing ? "on" : "off"}`,
+  `listening on ${server.webSocketURL}, documents in ${config.databaseUrl ? "Postgres" : config.dbPath}, files in ${config.s3 ? `bucket ${config.s3.bucket}` : config.filesDir}, link sharing ${config.linkSharing ? "on" : "off"}, connections allowed from ${config.allowedOrigins.join(" ")}`,
 );
 
 // Save everything still waiting, then close the database, when asked to stop

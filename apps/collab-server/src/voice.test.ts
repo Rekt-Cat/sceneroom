@@ -11,6 +11,7 @@ import { MemoryFileStore } from "./fileStore";
 import type { Logger } from "./logger";
 import type { MemberLookup } from "./memberLookup";
 import { MemoryStore } from "./store";
+import { TEST_ORIGIN, connectionTo } from "./testSocket";
 
 const SECRET = "a-test-secret-that-is-long-enough-123";
 const PROJECT = "proj1";
@@ -69,7 +70,7 @@ describe("voice over the collab server", () => {
       files: new MemoryFileStore(),
       maxFileBytes: 1_048_576,
       maxProjectFileBytes: 10_485_760,
-      allowedOrigins: [],
+      allowedOrigins: [TEST_ORIGIN],
       debounceMs: 20,
       maxDebounceMs: 100,
       voiceMaxPeople: 2,
@@ -89,7 +90,7 @@ describe("voice over the collab server", () => {
     let closed = false;
     let failed = false;
     const provider = new HocuspocusProvider({
-      url: server.webSocketURL,
+      ...connectionTo(server.webSocketURL),
       name,
       document: new Y.Doc(),
       token: tok,

@@ -135,7 +135,7 @@ unlikely. AWS is the most "industry standard" to learn; it is a fine choice if y
 - **Prisma on Vercel:** each function opens its own connections; use Neon's pooled address and keep the pool small.
 - **An idle WebSocket can be cut by a proxy.** Not measured yet; check with a session left open.
 - **Mixed content:** a page on `https` cannot open `ws://`; the collab server must be reached as `wss://`.
-- **Two origins:** `ALLOWED_ORIGINS` must list the web app's address exactly. Tokens, not cookies, authorise those calls.
+- **Two origins:** `ALLOWED_ORIGINS` must list the web app's address exactly. Tokens, not cookies, authorise those calls. It also decides who may open a connection: the collab server refuses a WebSocket from any other address, so a wrong value here locks everybody out of live editing and voice. The server refuses to start without it when `DATABASE_URL` is set, and checks each address is written exactly as a browser sends it. Vercel preview deployments have their own addresses and are refused unless you list them.
 - **`/internal/disconnect`** is on the public port; it is protected by a signature and a time window.
 - **Secrets:** `COLLAB_SECRET` and `BETTER_AUTH_SECRET` must be new random 64-character values in production, never the local ones.
 - **Not verified:** real-bucket behaviour (use `check-files`), Neon's cold-start time, how long Render takes to wake our image, and the exact free-tier terms on the day you sign up.

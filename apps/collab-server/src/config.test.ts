@@ -18,6 +18,7 @@ describe("loadConfig", () => {
       allowedOrigins: ["http://localhost:3000"],
       linkSharing: true,
       voiceMaxPeople: 6,
+      maxConnectionsPerUser: 10,
     });
   });
 
@@ -130,5 +131,59 @@ describe("the file store and link sharing settings", () => {
         loadConfig({ COLLAB_SECRET: SECRET, VOICE_MAX_PEOPLE: bad }),
       ).toThrow(/VOICE_MAX_PEOPLE/);
     }
+  });
+
+  it("reads the most connections per person and refuses 0 or a word", () => {
+    expect(
+      loadConfig({ COLLAB_SECRET: SECRET, MAX_CONNECTIONS_PER_USER: "4" })
+        .maxConnectionsPerUser,
+    ).toBe(4);
+    for (const bad of ["0", "x", "101"]) {
+      expect(() =>
+        loadConfig({ COLLAB_SECRET: SECRET, MAX_CONNECTIONS_PER_USER: bad }),
+      ).toThrow();
+    }
+  });
+
+  it("accepts web addresses written as a browser sends them and refuses the others", () => {
+    expect(
+      loadConfig({
+        COLLAB_SECRET: SECRET,
+        ALLOWED_ORIGINS: "http://localhost:3000, https://app.example.com",
+      }).allowedOrigins,
+    ).toEqual(["http://localhost:3000", "https://app.example.com"]);
+    for (const bad of [
+      "https://app.example.com/",
+      "https://App.Example.com",
+      "https://app.example.com/path",
+      "app.example.com",
+      "",
+      " , ",
+    ]) {
+      expect(() =>
+        loadConfig({ COLLAB_SECRET: SECRET, ALLOWED_ORIGINS: bad }),
+      ).toThrow(/ALLOWED_ORIGINS/);
+    }
+  });
+
+  it("needs ALLOWED_ORIGINS on a real host (with a database, or in production), not on a developer's computer", () => {
+    const real = {
+      COLLAB_SECRET: SECRET,
+      DATABASE_URL: "postgres://user:CHANGE_ME@db.example.com/app",
+    };
+    expect(() => loadConfig(real)).toThrow(/ALLOWED_ORIGINS must be set/);
+    expect(() => loadConfig({ ...real, ALLOWED_ORIGINS: "  " })).toThrow(
+      /ALLOWED_ORIGINS must be set/,
+    );
+    expect(() =>
+      loadConfig({ COLLAB_SECRET: SECRET, NODE_ENV: "production" }),
+    ).toThrow(/ALLOWED_ORIGINS must be set/);
+    expect(
+      loadConfig({ ...real, ALLOWED_ORIGINS: "https://app.example.com" })
+        .allowedOrigins,
+    ).toEqual(["https://app.example.com"]);
+    expect(loadConfig({ COLLAB_SECRET: SECRET }).allowedOrigins).toEqual([
+      "http://localhost:3000",
+    ]);
   });
 });
