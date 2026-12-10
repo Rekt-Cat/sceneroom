@@ -176,6 +176,63 @@ describe("collab server", () => {
     expect(lines.filter((l) => l.startsWith("warn refused"))).toHaveLength(5);
   });
 
+  it("a person who is not a member any more is refused with a token that has not run out, and a demoted one is read-only", async () => {
+    // What the accounts database says now: carol was removed, dave was made a viewer, erin is still an editor
+    const current: Record<string, LinkRole | null> = {
+      carol: null,
+      dave: "viewer",
+      erin: "editor",
+    };
+    const { server, lines } = await start({
+      members: { roleOf: async (_project, user) => current[user] ?? null },
+    });
+    const forPerson = (userId: string) =>
+      createLinkToken({ projectId: PROJECT, role: "editor", userId }, SECRET);
+
+    const carol = connect(server, SCENE_DOC, forPerson("carol"));
+    await until(() => carol.failed() !== null, "carol refused");
+    expect(carol.provider.isAuthenticated).toBe(false);
+    expect(lines.some((l) => l.includes("not a member any more"))).toBe(true);
+
+    const dave = await connectSynced(server, SCENE_DOC, forPerson("dave"));
+    expect(dave.provider.authorizedScope).toBe("readonly");
+    const erin = await connectSynced(server, SCENE_DOC, forPerson("erin"));
+    expect(erin.provider.authorizedScope).toBe("read-write");
+    // A stranger the database has never heard of is refused too
+    const nobody = connect(server, SCENE_DOC, forPerson("nobody"));
+    await until(() => nobody.failed() !== null, "nobody refused");
+  });
+
+  it("a token of a share link (no person) is not affected by the membership check", async () => {
+    const { server } = await start({
+      members: { roleOf: async () => null },
+    });
+    const guest = await connectSynced(server, SCENE_DOC, tokenFor("editor"));
+    expect(guest.provider.authorizedScope).toBe("read-write");
+  });
+
+  it("when the membership cannot be checked, the connection is refused and the reason is logged", async () => {
+    const { server, lines } = await start({
+      members: {
+        roleOf: async () => {
+          throw new Error("database down");
+        },
+      },
+    });
+    const person = connect(
+      server,
+      SCENE_DOC,
+      createLinkToken(
+        { projectId: PROJECT, role: "editor", userId: "erin" },
+        SECRET,
+      ),
+    );
+    await until(() => person.failed() !== null, "refused");
+    expect(lines.some((l) => l.includes("could not check membership"))).toBe(
+      true,
+    );
+  });
+
   it("a viewer sees changes but cannot make any, checked on the server", async () => {
     const { server, store } = await start();
     const editor = await connectSynced(server, SCENE_DOC, tokenFor("editor"));

@@ -143,3 +143,16 @@ unlikely. AWS is the most "industry standard" to learn; it is a fine choice if y
 ## 8. Regions (the owner's users are in India)
 
 Render **Singapore** (nearest; set in `render.yaml` as `region: singapore`, a field to confirm against the Blueprint reference), Neon **Singapore**, Backblaze **EU Central** (B2 has no Asian region; files are fetched once per browser and kept, so the distance matters little). Latencies are estimates, not measurements. R2 with an Asia-Pacific location is the fallback if file loading is slow.
+
+## 9. Voice calls: what they add to the deployment (2026-12-08)
+
+- **STUN is an outside dependency.** Browsers ask `stun.cloudflare.com:3478` (free, no account) for their public address.
+  It sees each joiner's IP address. If it is down, people on different networks may not connect. Change it with
+  `NEXT_PUBLIC_VOICE_STUN_URLS` (a Vercel setting, applied at build time: Redeploy after changing it). `turn:` addresses are refused on purpose.
+- **The collab address must be `wss://`.** Browsers only allow the microphone on a secure page, and a secure page may only
+  open secure WebSockets. Check this on the live site.
+- **Trust:** the collab server relays the connection keys (offers, answers, addresses) between members, so it must be trusted;
+  it never sees the audio.
+- **Cost:** audio does not pass through Render, so no extra bandwidth. Signalling is small. A free Render instance that is
+  asleep wakes on the first Join. One instance only (the call list is in its memory). Check Render and Neon usage after the first week.
+- **New setting:** `VOICE_MAX_PEOPLE` (default 6) on the collab server.

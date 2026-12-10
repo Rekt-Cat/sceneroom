@@ -20,6 +20,7 @@ import { useBakeStore } from "@/store/bakeStore";
 import { usePaintStore } from "@/store/paintStore";
 import { useEditStore } from "@/store/editStore";
 import { useProjectStore } from "@/store/projectStore";
+import { voiceDebug, type VoiceDebug } from "@/voice/voiceController";
 import { useSceneStore } from "@/store/sceneStore";
 
 /** What the browser tests may ask about the mesh being edited (or the one selected object). */
@@ -100,6 +101,8 @@ export type SceneRoomHooks = {
     rotation?: [number, number, number];
     scale?: [number, number, number];
   }) => void;
+  /** The voice call: the microphone's tracks and what the audio links received so far. */
+  voiceDebug: () => Promise<VoiceDebug>;
 };
 
 declare global {
@@ -323,6 +326,7 @@ export function installTestHooks(): () => void {
       const id = useEditStore.getState().nodeId ?? selectedIds[0];
       if (id) setNodeColor(id, hex);
     },
+    voiceDebug,
     setTransform(change) {
       const { scene, selectedIds, setNodeTransform } = useSceneStore.getState();
       const id = useEditStore.getState().nodeId ?? selectedIds[0];

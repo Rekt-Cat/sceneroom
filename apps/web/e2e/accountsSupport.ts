@@ -49,10 +49,18 @@ export function setUpAccountTests(): void {
   });
 }
 
-/** A signed-in person: a browser context with its own storage that acts as this user and uses the test collab server. */
-export async function signedIn(browser: Browser, user: string): Promise<Page> {
+/**
+ * A signed-in person: a browser context with its own storage that acts as this user and uses the test collab server.
+ * `microphone: true` lets the page use the (fake, see playwright.config.ts) microphone without a permission prompt.
+ */
+export async function signedIn(
+  browser: Browser,
+  user: string,
+  options: { microphone?: boolean } = {},
+): Promise<Page> {
   const context = await browser.newContext({
     extraHTTPHeaders: { "x-test-user": user },
+    permissions: options.microphone ? ["microphone"] : [],
   });
   await context.addInitScript((url) => {
     window.localStorage.setItem("sceneroom-collab-server", url);

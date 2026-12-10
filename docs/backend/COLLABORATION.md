@@ -298,3 +298,12 @@ Today there is one collab server, one web app and one Postgres. That is right fo
 - **Strong consistency for scene data:** the design is eventual consistency on purpose (section 2): everyone ends with the same scene, and offline editing works. Accounts, roles and invitations in Postgres are the opposite: they use transactions and conditional updates because two people must never both win.
 
 **Interview framing:** scene data is eventually consistent (Yjs, works offline); permissions are strongly consistent (Postgres, checked on the server). One app uses both, each where it fits.
+
+## 15. Voice calls (built 2026-12-08; not part of M1 to M9)
+
+Members of an online project can talk while they edit. The audio goes **directly between the browsers** (WebRTC mesh); the
+collab server only relays small set-up messages (who is in the call, offers, answers, network addresses) as Hocuspocus
+stateless messages on a separate connection to the document `project:<id>`. That document is empty and never saved. Share-link
+guests cannot use it (their token has no user id). The same branch made the server **re-read membership at connect** from
+Postgres, so a removed member's old token no longer opens a connection and a demoted member is read-only. Everything about
+it, including the limits and what has to be tried by hand: `VOICE.md`. Why a mesh and not a media server: `DECISIONS.md`.

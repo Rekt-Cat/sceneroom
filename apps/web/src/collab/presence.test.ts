@@ -74,6 +74,7 @@ describe("readPeople", () => {
       name: "Zed",
       color: "#112233",
       selection: ["a", "b"],
+      voice: null,
     });
     expect(cursors).toEqual([
       { clientId: 9, name: "Zed", color: "#112233", position: [1, 2, 3] },
@@ -109,6 +110,28 @@ describe("readPeople", () => {
     const { people, cursors } = readPeople(states, 1);
     expect(people.map((p) => p.clientId)).toEqual([8]);
     expect(cursors).toHaveLength(1);
+  });
+});
+
+describe("the voice field", () => {
+  const states = (voice: unknown) =>
+    new Map<number, Record<string, unknown>>([[3, { name: "Amy", voice }]]);
+  it("reads a good value, an absent one and a bad one (the person stays)", () => {
+    expect(
+      readPeople(states({ id: "peer-12345", speaking: true }), 1).people[0]
+        ?.voice,
+    ).toEqual({ id: "peer-12345", speaking: true });
+    expect(readPeople(states(undefined), 1).people[0]?.voice).toBeNull();
+    for (const bad of [
+      "x",
+      { id: "short", speaking: true },
+      { id: "peer-12345", speaking: "yes" },
+      { id: "peer-12345", speaking: true, extra: 1 },
+    ]) {
+      const { people } = readPeople(states(bad), 1);
+      expect(people).toHaveLength(1);
+      expect(people[0]?.voice).toBeNull();
+    }
   });
 });
 

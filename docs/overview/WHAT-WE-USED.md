@@ -283,3 +283,12 @@ Why these and not the alternatives: `WHY-THESE-TOOLS.md`. Playwright is already 
 ## Docs index (2026-12-07)
 
 - **`scripts/docs-index.mjs`** (from the CatKit kit): a Node script with no dependencies that writes `docs/INDEX.md`, every document with its headings and line numbers, so one section of a long file can be read instead of the whole file. `--check` fails when the index is out of date. Unity comparison: a table of contents for a big manual. Not in CI; rebuild it by hand after editing documents.
+
+## Voice calls (2026-12-08)
+
+- **WebRTC** (built into the browser: `RTCPeerConnection`, `getUserMedia`, `AudioContext`; no package): audio straight between browsers, one link per pair of people (a mesh). Used in `apps/web/src/voice/`. Unity comparison: peer-to-peer networking, with our server only introducing the players.
+- **STUN, Cloudflare `stun.cloudflare.com:3478`** (free, no account): lets a browser learn its public address. Setting `NEXT_PUBLIC_VOICE_STUN_URLS`.
+- **Hocuspocus stateless messages** (already installed, 4.9.0): carry the set-up messages on a separate connection to `project:<id>`. `apps/collab-server/src/voiceRelay.ts`.
+- **Zod** (already installed): the voice message schema in `packages/shared/src/voiceMessages.ts`.
+- **Chromium fake microphone** (Playwright launch flags `--use-fake-device-for-media-stream`, `--use-fake-ui-for-media-stream`): the browser tests in `apps/web/e2e/voice.spec.ts`.
+- No new package was installed.

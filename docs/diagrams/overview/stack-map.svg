@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-labelledby="t d" font-family="Inter, system-ui, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 604" width="960" height="604" role="img" aria-labelledby="t d" font-family="Inter, system-ui, sans-serif">
   <title id="t">The tool stack: what we use and what we chose it over</title>
-  <desc id="d">Four layers of tools. Editor: Next.js, React, three.js with react-three-fiber, Zustand, Zod, Tailwind. Code and tests: TypeScript, pnpm, Turborepo, Vitest, Playwright, Prettier and ESLint, husky, GitHub Actions. Hosting: Vercel. Online part, planned and drawn dashed: Yjs, Hocuspocus, y-indexeddb, Postgres with Prisma and Docker, Cloudflare R2, login not decided yet. Under each tool in grey is what else could do the same job.</desc>
-  <rect width="960" height="560" fill="#f2f5f6"/>
+  <desc id="d">Four layers of tools. Editor: Next.js, React, three.js with react-three-fiber, Zustand, Zod, Tailwind. Code and tests: TypeScript, pnpm, Turborepo, Vitest, Playwright, Prettier and ESLint, husky, GitHub Actions. Hosting: Vercel. Online part, planned and drawn dashed: Yjs, Hocuspocus, y-indexeddb, Postgres with Prisma and Docker, Cloudflare R2, login with Better Auth, voice calls as a browser-to-browser mesh (WebRTC). Under each tool in grey is what else could do the same job.</desc>
+  <rect width="960" height="604" fill="#f2f5f6"/>
   <text x="32" y="38" font-size="22" font-weight="700" fill="#13202a">The tool stack, and what each one was chosen over</text>
   <text x="32" y="60" font-size="13" fill="#55656f">Solid = in use. Grey line = what else does the same job. Reasons: docs/overview/WHY-THESE-TOOLS.md</text>
 
@@ -58,5 +58,7 @@
   <text x="44" y="474" font-size="13" font-weight="700" fill="#13202a">Login: Better Auth + GitHub</text><text x="44" y="492" font-size="10.5" fill="#6a7a84">not Auth.js (beta), Clerk, Lucia, Supabase Auth</text>
   <rect x="484" y="452" width="444" height="52" rx="10" fill="#fff" stroke="#13202a" stroke-width="2"/>
   <text x="496" y="474" font-size="13" font-weight="700" fill="#13202a">Collab server: Render free web service (sleeps)</text><text x="496" y="492" font-size="10.5" fill="#6a7a84">needs open WebSockets, so not Vercel; paid: Fly.io, Railway, VPS</text>
-  <text x="32" y="534" font-size="12" fill="#55656f">"Not X" lines are what else could do the same job; none of them is "bad". See WHY-THESE-TOOLS.md for when each would win.</text>
+  <rect x="32" y="516" width="896" height="52" rx="10" fill="#fff" stroke="#13202a" stroke-width="2"/>
+  <text x="44" y="538" font-size="13" font-weight="700" fill="#13202a">Voice calls: browser WebRTC mesh, signalling through Hocuspocus, Cloudflare STUN</text><text x="44" y="556" font-size="10.5" fill="#6a7a84">not LiveKit or another media server (free plan: 5,000 participant minutes a month), not TURN (we would pay for the audio)</text>
+  <text x="32" y="590" font-size="12" fill="#55656f">"Not X" lines are what else could do the same job; none of them is "bad". See WHY-THESE-TOOLS.md for when each would win.</text>
 </svg>

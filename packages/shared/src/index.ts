@@ -61,3 +61,4 @@ export * from "./surfaceSnap";
 export * from "./lscm";
 export * from "./sceneDoc";
 export * from "./selectiveUndo";
+export * from "./voiceMessages";
