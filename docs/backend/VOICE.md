@@ -13,7 +13,7 @@ checked on the server, and what still has to be tried by hand. The plan it was b
   **Leave**. A speaking ring and a headset mark also show on the people list at the top, for the people who are in the call themselves (the list that says who is in the call comes from the call).
 - The line people read before joining: _"Voice goes directly between the browsers in the call, not through our server. The
   others in the call can see your internet (IP) address. Nothing is recorded."_
-- Up to **6 people** in one call (`VOICE_MAX_PEOPLE`, 2 to 12). The 7th sees "the call is full".
+- Up to **6 people** in one call (`VOICE_MAX_PEOPLE`, 2 to 12). The 7th sees "The call is full. Try again when someone has left."
 - The same person in a second tab is refused. A lost connection ends the call with a notice; the person presses Join again.
 - Escape closes the panel and puts the focus back on the Voice button.
 
