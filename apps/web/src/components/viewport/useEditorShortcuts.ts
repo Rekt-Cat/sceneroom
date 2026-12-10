@@ -30,6 +30,14 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /**
+ * True when no control has the keyboard focus, as after a click in the 3D view. Only then is Tab the edit-mode
+ * shortcut; on a button, link or panel control it moves the focus, as on any web page.
+ */
+function nothingIsFocused(target: EventTarget | null): boolean {
+  return target === document.body || target === document.documentElement;
+}
+
+/**
  * W / E / R switch the gizmo, X toggles snapping, Escape clears the selection,
  * Delete or Backspace deletes the selected object, Ctrl/Cmd + D duplicates it,
  * Ctrl/Cmd + C copies, + X cuts (marks) and + V pastes beside the selection (Shift + V: inside it),
@@ -68,6 +76,7 @@ export function useEditorShortcuts(): void {
       // Tab enters edit mode for the selected shape or mesh, and leaves it again
       if (
         event.key === "Tab" &&
+        nothingIsFocused(event.target) &&
         !event.ctrlKey &&
         !event.metaKey &&
         !event.altKey
