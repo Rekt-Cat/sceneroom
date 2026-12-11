@@ -86,6 +86,8 @@ export default defineConfig({
       // Its documents are kept in memory only, so every run starts clean
       command: "pnpm start",
       cwd: "../collab-server",
+      // Show its log in the test output (errors already show): it says who was refused or disconnected
+      stdout: "pipe",
       url: `http://127.0.0.1:${COLLAB_TEST_PORT}`,
       reuseExistingServer: true,
       timeout: 60_000,
