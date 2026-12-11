@@ -64,16 +64,18 @@ export function createSceneSession(options: SceneSessionOptions): SceneSession {
     token: () => options.token.fresh(),
     onStatus: ({ status }) => {
       if (destroyed) return;
-      if (status === "connected") setStatus("online");
-      else if (status === "connecting") setStatus("connecting");
-      else setStatus("offline");
+      // "connected" only means the socket is open: the server has not seen the token yet (see onAuthenticated)
+      if (status === "connecting") setStatus("connecting");
+      else if (status === "disconnected") setStatus("offline");
     },
     onSynced: ({ state }) => {
       if (state && !destroyed) binding.serverSynced();
     },
     onAuthenticated: ({ scope }) => {
-      if (!destroyed)
-        useCollabStore.getState().setReadOnly(scope === "readonly");
+      if (destroyed) return;
+      // Read-only first: what watches for "online" (the file uploads) must already see it
+      useCollabStore.getState().setReadOnly(scope === "readonly");
+      setStatus("online");
     },
     onAuthenticationFailed: ({ reason }) => {
       if (destroyed) return;
