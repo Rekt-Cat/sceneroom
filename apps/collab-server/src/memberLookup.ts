@@ -58,29 +58,74 @@ export class PostgresMemberLookup implements MemberLookup {
 /** The most answers kept at once; when it is full the oldest half goes (a stranger cannot make it grow without end). */
 const MAX_CACHED = 1000;
 
+export type CachedMemberLookup = MemberLookup & {
+  /** Drops what is remembered about one person, so the next question goes to the database (after a removal). */
+  forget: (projectId: string, userId: string) => void;
+  /** Drops what is remembered about everybody in one project (it was deleted, or all its links were cancelled). */
+  forgetProject: (projectId: string) => void;
+};
+
 /**
- * Remembers each answer for `ttlMs`. For the file routes, which are called many times in a row; the live connection is
- * always checked fresh, so a removal is felt there at once.
+ * Remembers each answer for `ttlMs`. For the file routes and the connect check, which a script can call many times in a
+ * row; the cost is that a removal or a demotion is felt only after `ttlMs`, unless `forget` is called for that person.
  */
 export function cachedMemberLookup(
   inner: MemberLookup,
   ttlMs: number,
   now: () => number = Date.now,
-): MemberLookup {
+): CachedMemberLookup {
   const kept = new Map<string, { role: LinkRole | null; at: number }>();
+  // Questions on their way to the database: a second question for the same person waits for the same answer instead of
+  // asking again (a script that connects many times at once costs one query)
+  const pending = new Map<string, Promise<LinkRole | null>>();
+  // Raised at every `forget`: an answer that was asked for before a `forget` may be out of date, so it is not kept
+  let epoch = 0;
+  const keyOf = (projectId: string, userId: string) =>
+    `${projectId}\u0000${userId}`;
+
+  const ask = (key: string, projectId: string, userId: string) => {
+    const askedAt = epoch;
+    let question!: Promise<LinkRole | null>;
+    question = (async () => {
+      try {
+        const role = await inner.roleOf(projectId, userId);
+        if (askedAt === epoch) {
+          if (kept.size >= MAX_CACHED) {
+            for (const oldKey of [...kept.keys()].slice(0, MAX_CACHED / 2)) {
+              kept.delete(oldKey);
+            }
+          }
+          kept.set(key, { role, at: now() });
+        }
+        return role;
+      } finally {
+        if (pending.get(key) === question) pending.delete(key);
+      }
+    })();
+    pending.set(key, question);
+    return question;
+  };
+
   return {
-    async roleOf(projectId, userId) {
-      const key = `${projectId}\u0000${userId}`;
+    roleOf(projectId, userId) {
+      const key = keyOf(projectId, userId);
       const hit = kept.get(key);
-      if (hit && now() - hit.at < ttlMs) return hit.role;
-      const role = await inner.roleOf(projectId, userId);
-      if (kept.size >= MAX_CACHED) {
-        for (const oldKey of [...kept.keys()].slice(0, MAX_CACHED / 2)) {
-          kept.delete(oldKey);
+      if (hit && now() - hit.at < ttlMs) return Promise.resolve(hit.role);
+      return pending.get(key) ?? ask(key, projectId, userId);
+    },
+    forget(projectId, userId) {
+      epoch += 1;
+      const key = keyOf(projectId, userId);
+      kept.delete(key);
+      pending.delete(key);
+    },
+    forgetProject(projectId) {
+      epoch += 1;
+      for (const map of [kept, pending]) {
+        for (const key of [...map.keys()]) {
+          if (key.startsWith(`${projectId}\u0000`)) map.delete(key);
         }
       }
-      kept.set(key, { role, at: now() });
-      return role;
     },
   };
 }

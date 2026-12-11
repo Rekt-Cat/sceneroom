@@ -39,7 +39,10 @@ const envSchema = z.object({
     .int()
     .positive()
     .default(524_288_000),
-  /** Web pages from these origins (comma separated) may call the file routes. */
+  /**
+   * Web pages from these addresses (comma separated, each exactly as a browser writes it: scheme, host and port, no slash
+   * at the end) may call the file routes and open a connection. Any other address, or none, is refused.
+   */
   ALLOWED_ORIGINS: z.string().default("http://localhost:3000"),
   /**
    * Keep the big files in an S3-compatible bucket (Cloudflare R2, Backblaze B2, AWS S3) instead of the folder: needed on a
@@ -62,6 +65,8 @@ const envSchema = z.object({
     .min(2)
     .max(VOICE_MAX_PEOPLE_LIMIT)
     .default(VOICE_DEFAULT_MAX_PEOPLE),
+  /** The most connections (documents open in browsers) one signed-in person may hold at once. */
+  MAX_CONNECTIONS_PER_USER: z.coerce.number().int().min(1).max(100).default(10),
   LINK_SHARING: z.enum(["true", "false"]).default("true"),
 });
 
@@ -98,7 +103,34 @@ export type CollabConfig = {
   /** False = the share-link routes answer 404. */
   linkSharing: boolean;
   voiceMaxPeople: number;
+  maxConnectionsPerUser: number;
 };
+
+/**
+ * The list of web addresses, each checked to be written the way a browser sends it. One written differently (a slash at the
+ * end, capital letters, a path) would never match and would lock everybody out, so it stops the server at start instead.
+ */
+function parseAllowedOrigins(value: string): string[] {
+  const origins = value
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter((origin) => origin !== "");
+  const bad = origins.filter((origin) => {
+    try {
+      return new URL(origin).origin !== origin;
+    } catch {
+      return true;
+    }
+  });
+  if (origins.length === 0 || bad.length > 0) {
+    const why =
+      origins.length === 0
+        ? "the list is empty, so nobody could connect"
+        : `not written as a browser sends it (like https://name.example.com, no slash at the end, lower case): ${bad.join(", ")}`;
+    throw new Error(`Invalid collab server settings: ALLOWED_ORIGINS: ${why}`);
+  }
+  return origins;
+}
 
 /** Reads and checks the environment. Throws one readable error listing everything that is wrong. */
 export function loadConfig(env: NodeJS.ProcessEnv): CollabConfig {
@@ -115,6 +147,14 @@ export function loadConfig(env: NodeJS.ProcessEnv): CollabConfig {
     const missing = S3_GROUP.filter((name) => e[name] === undefined);
     throw new Error(
       `Invalid collab server settings: the S3 settings go together; missing: ${missing.join(", ")}`,
+    );
+  }
+  // The default (localhost) is only right on a developer's computer: on a real host it would refuse every browser
+  const production =
+    e.DATABASE_URL !== undefined || env.NODE_ENV === "production";
+  if (production && !env.ALLOWED_ORIGINS?.trim()) {
+    throw new Error(
+      "Invalid collab server settings: ALLOWED_ORIGINS must be set when DATABASE_URL is set or NODE_ENV is production (the address of the web app, like https://name.example.com)",
     );
   }
   return {
@@ -143,8 +183,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): CollabConfig {
         : undefined,
     linkSharing: e.LINK_SHARING === "true",
     voiceMaxPeople: e.VOICE_MAX_PEOPLE,
-    allowedOrigins: e.ALLOWED_ORIGINS.split(",")
-      .map((origin) => origin.trim())
-      .filter((origin) => origin !== ""),
+    maxConnectionsPerUser: e.MAX_CONNECTIONS_PER_USER,
+    allowedOrigins: parseAllowedOrigins(e.ALLOWED_ORIGINS),
   };
 }

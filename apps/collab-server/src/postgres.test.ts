@@ -15,6 +15,7 @@ import { MemoryFileStore } from "./fileStore";
 import { PostgresDocumentStore } from "./postgresStore";
 import { shouldRunDatabaseTests } from "./testDatabase";
 import { MemoryStore } from "./store";
+import { TEST_ORIGIN, connectionTo } from "./testSocket";
 
 // Step M8f: the collab server keeps its documents in Postgres, and they survive a restart. Uses the real Postgres of
 // docker-compose.yml; only touches rows named "scene:pgint-...".
@@ -81,7 +82,7 @@ describeDb("collab server with Postgres documents", () => {
       files: new MemoryFileStore(),
       maxFileBytes: 10_000,
       maxProjectFileBytes: 100_000,
-      allowedOrigins: [],
+      allowedOrigins: [TEST_ORIGIN],
       debounceMs: 20,
       maxDebounceMs: 100,
     });
@@ -93,7 +94,7 @@ describeDb("collab server with Postgres documents", () => {
   function connect(server: ReturnType<typeof createCollabServer>) {
     const doc = new Y.Doc();
     const provider = new HocuspocusProvider({
-      url: server.webSocketURL,
+      ...connectionTo(server.webSocketURL),
       name: NAME,
       document: doc,
       token: createLinkToken({ projectId: PROJECT, role: "editor" }, SECRET),

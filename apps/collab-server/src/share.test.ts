@@ -7,6 +7,7 @@ import { MemoryFileStore } from "./fileStore";
 import { verifyLinkToken } from "@sceneroom/link-token";
 import type { Logger } from "./logger";
 import { MemoryStore } from "./store";
+import { connectionTo } from "./testSocket";
 
 const SECRET = "a-test-secret-that-is-long-enough-123";
 const ORIGIN = "http://localhost:3000";
@@ -93,7 +94,7 @@ describe("share routes", () => {
       let failed = false;
       let closed = false;
       const provider = new HocuspocusProvider({
-        url: server.webSocketURL,
+        ...connectionTo(server.webSocketURL, ORIGIN),
         name: `scene:${PROJECT}:s1`,
         document: doc,
         token,

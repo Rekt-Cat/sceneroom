@@ -91,16 +91,16 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
 
 - 1: Follow-ups
 
-## docs/dev/HANDOFF.md (45 lines)
+## docs/dev/HANDOFF.md (46 lines)
 
 - 1: Handoff: voice calls (branch `feat/voice-call`)
   - 10: Next step
   - 16: State
-  - 22: Decisions
-  - 27: Gotchas
-  - 32: Check commands
-  - 36: Open questions
-  - 42: Read first
+  - 23: Decisions
+  - 28: Gotchas
+  - 33: Check commands
+  - 37: Open questions
+  - 43: Read first
 
 ## docs/dev/LEAKED-SECRET.md (39 lines)
 
@@ -217,7 +217,7 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
 
 - 1: Lessons
 
-## docs/overview/DECISIONS.md (1326 lines)
+## docs/overview/DECISIONS.md (1356 lines)
 
 - 1: Decisions
   - 5: 2026-11-11: Node 24 LTS, not Node 23
@@ -351,6 +351,7 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 1284: 2026-12-03: Account and login browser tests in GitHub CI
   - 1293: 2026-12-08: Voice calls between members (branch `feat/voice-call`)
   - 1315: 2026-12-09: How long the answering side of a voice link waits (branch `feat/voice-call`)
+  - 1328: 2026-12-09: Who may open a collab connection (branch `fix/collab-origin-check`)
 
 ## docs/overview/LEARNING-ROADMAP.md (435 lines)
 
@@ -430,7 +431,7 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
     - 245: Phase 16: Usability and professional workflow (runs alongside every phase)
   - 274: Milestones
 
-## docs/overview/TUNING.md (860 lines)
+## docs/overview/TUNING.md (862 lines)
 
 - 1: Things you can tune yourself
   - 6: How to try a change
@@ -482,34 +483,34 @@ Made by `node scripts/docs-index.mjs`; do not edit. Find the heading here, then 
   - 555: Projects and scenes
   - 568: Project settings
   - 579: Collab server
-  - 597: Online editing (the browser side)
-  - 615: Keeping this file up to date
-  - 620: Colour choices
-  - 628: Project home screen
-  - 638: Fix-up tools (Merge, Weld, Flip, Fill hole, Bridge)
-  - 645: Selection tools and Divide
-  - 656: Four-view peek
-  - 663: UV checker
-  - 671: Seams
-  - 678: Unwrap
-  - 690: Unwrap along seams
-  - 697: Outline
-  - 703: End-to-end tests
-  - 712: Messages over the 3D view
-  - 718: Difference-based undo
-  - 727: Simplify
-  - 735: Painting
-  - 746: Baking
-  - 757: Projects and members API (`apps/web/src/server/limits.ts`)
-  - 765: Collab tokens from the web app
-  - 772: Invitations, members and disconnecting
-  - 785: Selection locks
-  - 794: Free-host deployment (step M9)
-  - 803: Other people's changes on screen
-  - 809: Claude Code subagents
-  - 817: The login page (2026-12-02)
-  - 828: Browser tests in GitHub CI (2026-12-03)
-  - 835: Voice calls (2026-12-08; read in the code, explained in `docs/backend/VOICE.md`)
+  - 598: Online editing (the browser side)
+  - 616: Keeping this file up to date
+  - 621: Colour choices
+  - 629: Project home screen
+  - 639: Fix-up tools (Merge, Weld, Flip, Fill hole, Bridge)
+  - 646: Selection tools and Divide
+  - 657: Four-view peek
+  - 664: UV checker
+  - 672: Seams
+  - 679: Unwrap
+  - 691: Unwrap along seams
+  - 698: Outline
+  - 704: End-to-end tests
+  - 713: Messages over the 3D view
+  - 719: Difference-based undo
+  - 728: Simplify
+  - 736: Painting
+  - 747: Baking
+  - 758: Projects and members API (`apps/web/src/server/limits.ts`)
+  - 766: Collab tokens from the web app
+  - 773: Invitations, members and disconnecting
+  - 786: Selection locks
+  - 795: Free-host deployment (step M9)
+  - 804: Other people's changes on screen
+  - 810: Claude Code subagents
+  - 818: The login page (2026-12-02)
+  - 829: Browser tests in GitHub CI (2026-12-03)
+  - 836: Voice calls (2026-12-08; read in the code, explained in `docs/backend/VOICE.md`)
 
 ## docs/overview/WHAT-WE-USED.md (294 lines)
 

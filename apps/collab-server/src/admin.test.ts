@@ -1,11 +1,16 @@
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import * as Y from "yjs";
 import { afterEach, describe, expect, it } from "vitest";
-import { createLinkToken, signAdminRequest } from "@sceneroom/link-token";
+import {
+  createLinkToken,
+  signAdminRequest,
+  type LinkRole,
+} from "@sceneroom/link-token";
 import { createCollabServer } from "./createServer";
 import { MemoryFileStore } from "./fileStore";
 import type { Logger } from "./logger";
 import { MemoryStore } from "./store";
+import { TEST_ORIGIN, connectionTo } from "./testSocket";
 
 const SECRET = "a-test-secret-that-is-long-enough-123";
 const PROJECT = "proj1";
@@ -27,7 +32,9 @@ describe("the internal disconnect route", () => {
     for (const server of servers.splice(0)) await server.destroy();
   });
 
-  async function start() {
+  async function start(
+    overrides: Partial<Parameters<typeof createCollabServer>[0]> = {},
+  ) {
     const lines: string[] = [];
     const logger: Logger = {
       info: (m) => lines.push(`info ${m}`),
@@ -47,9 +54,10 @@ describe("the internal disconnect route", () => {
       files: new MemoryFileStore(),
       maxFileBytes: 10_000,
       maxProjectFileBytes: 100_000,
-      allowedOrigins: [],
+      allowedOrigins: [TEST_ORIGIN],
       debounceMs: 20,
       maxDebounceMs: 100,
+      ...overrides,
     });
     await server.listen();
     servers.push(server);
@@ -59,7 +67,7 @@ describe("the internal disconnect route", () => {
       const doc = new Y.Doc();
       const state = { closes: 0 };
       const provider = new HocuspocusProvider({
-        url: server.webSocketURL,
+        ...connectionTo(server.webSocketURL),
         name: `scene:${project}:s1`,
         document: doc,
         token: createLinkToken(
@@ -188,5 +196,65 @@ describe("the internal disconnect route", () => {
       headers: { Origin: "http://localhost:3000" },
     });
     expect(response.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  describe("with the accounts database, a remembered answer does not let a removed person back in", () => {
+    /** A database that answers from `roles` and counts the questions. */
+    function database(roles: Record<string, LinkRole | null>) {
+      return {
+        asked: 0,
+        roles,
+        roleOf(
+          this: { asked: number; roles: Record<string, LinkRole | null> },
+          _project: string,
+          user: string,
+        ) {
+          this.asked += 1;
+          return Promise.resolve(this.roles[user] ?? null);
+        },
+      };
+    }
+
+    it("a removed person who comes back with the old token is refused", async () => {
+      const db = database({ alice: "editor" });
+      const { connect, call } = await start({
+        members: { roleOf: (p, u) => db.roleOf(p, u) },
+      });
+      const first = connect("alice");
+      await until(() => first.provider.isAuthenticated, "alice in");
+      // Removed in the database; the app tells the server
+      db.roles["alice"] = null;
+      await call({ projectId: PROJECT, userId: "alice" });
+      await until(() => first.state.closes > 0, "alice closed");
+      // The old token is still valid for an hour; it must be checked against the database again
+      const again = connect("alice");
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(again.provider.isAuthenticated).toBe(false);
+    });
+
+    it("when a project is deleted (no person named), nobody gets back in on a remembered answer", async () => {
+      const db = database({ alice: "editor", bob: "editor" });
+      const { connect, call } = await start({
+        members: { roleOf: (p, u) => db.roleOf(p, u) },
+      });
+      const alice = connect("alice");
+      const bob = connect("bob");
+      await until(
+        () => alice.provider.isAuthenticated && bob.provider.isAuthenticated,
+        "both in",
+      );
+      db.roles["alice"] = null;
+      db.roles["bob"] = null;
+      await call({ projectId: PROJECT });
+      await until(
+        () => alice.state.closes > 0 && bob.state.closes > 0,
+        "both closed",
+      );
+      const aliceAgain = connect("alice");
+      const bobAgain = connect("bob");
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(aliceAgain.provider.isAuthenticated).toBe(false);
+      expect(bobAgain.provider.isAuthenticated).toBe(false);
+    });
   });
 });
