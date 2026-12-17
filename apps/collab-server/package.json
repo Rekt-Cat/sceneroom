@@ -13,7 +13,7 @@
     "check-files": "tsx --env-file-if-exists=.env src/checkFileStore.ts"
   },
   "dependencies": {
-    "@hocuspocus/server": "4.9.0",
+    "@hocuspocus/server": "4.10.0",
     "@sceneroom/link-token": "workspace:*",
     "@sceneroom/shared": "workspace:*",
     "aws4fetch": "1.0.20",
@@ -22,11 +22,11 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@hocuspocus/provider": "4.9.0",
+    "@hocuspocus/provider": "4.10.0",
     "@types/node": "^24",
     "@types/pg": "^8.23.1",
     "tsx": "^4",
     "typescript": "^5",
-    "vitest": "5.1.0"
+    "vitest": "5.1.2"
   }
 }
