@@ -50,6 +50,9 @@ development with this project, so correctness, clear structure and documentation
 - Validate all outside data (API input, WebSocket messages, uploads, env vars) with Zod.
 - Keep scene logic as plain TypeScript functions; React components only display state and call them.
 - Small focused functions and components, clear names, comments only for the non-obvious "why".
+- Reuse before writing: search the project for existing code before adding a function, type or component, and use it. When
+  the same logic would exist twice, move it to one shared place (`packages/shared` when the web app and the server both use it).
+  No abstraction without a second real use.
 - Handle errors explicitly (clear user messages, details in logs, no empty `catch`).
 - One source of truth for scene data; changes go through defined, undoable actions.
 - Check permissions on the server, never trust the client. Limit upload and message sizes.
