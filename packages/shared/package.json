@@ -11,7 +11,7 @@
   },
   "devDependencies": {
     "typescript": "^5",
-    "vitest": "5.1.0"
+    "vitest": "5.1.2"
   },
   "dependencies": {
     "yjs": "13.6.33",
